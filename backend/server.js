@@ -3,6 +3,7 @@ const dns = require("node:dns");
 // Use public DNS servers for MongoDB Atlas SRV lookup
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
+const authRoutes = require("./routes/authRoutes");
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
@@ -19,6 +20,7 @@ app.use(
 );
 
 app.use(express.json());
+app.use("/api/auth", authRoutes);
 
 // Connect MongoDB
 connectDB();
