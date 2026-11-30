@@ -7,10 +7,11 @@ const authRoutes = require("./routes/authRoutes");
 const express = require("express");
 const cors = require("cors");
 require("dotenv").config();
-
+const userRoutes = require("./routes/userRoutes");
 const connectDB = require("./config/db");
 
 const app = express();
+
 
 // Middleware
 app.use(
@@ -21,7 +22,7 @@ app.use(
 
 app.use(express.json());
 app.use("/api/auth", authRoutes);
-
+app.use("/api/users", userRoutes);
 // Connect MongoDB
 connectDB();
 
