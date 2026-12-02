@@ -1,4 +1,5 @@
 const dns = require("node:dns");
+const messageRoutes = require("./routes/messageRoutes");
 
 // Use public DNS servers for MongoDB Atlas SRV lookup
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
@@ -25,7 +26,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 // Connect MongoDB
 connectDB();
-
+app.use("/api/messages", messageRoutes);
 // Test API
 app.get("/", (req, res) => {
   res.status(200).json({
