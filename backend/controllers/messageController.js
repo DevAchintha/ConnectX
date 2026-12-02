@@ -64,7 +64,94 @@ const sendMessage = async (req, res) => {
     }
 };
 
+
+const getMessages = async (req, res) => {
+    try {
+        const { userId } = req.params;
+
+        // Validate user ID
+        if (!mongoose.Types.ObjectId.isValid(userId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid user ID"
+            });
+        }
+
+        // Find messages between logged-in user and selected user
+        const messages = await Message.find({
+            $or: [
+                {
+                    sender: req.user._id,
+                    receiver: userId
+                },
+                {
+                    sender: userId,
+                    receiver: req.user._id
+                }
+            ]
+        }).sort({ createdAt: 1 });
+
+        return res.status(200).json({
+            success: true,
+            message: "Messages fetched successfully",
+            count: messages.length,
+            messages
+        });
+
+    } catch (error) {
+        console.error("Get Messages Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Server error"
+        });
+    }
+};
+
+
+const markMessagesAsRead = async (req, res) => {
+    try {
+        const { senderId } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(senderId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid sender ID"
+            });
+        }
+
+        const result = await Message.updateMany(
+            {
+                sender: senderId,
+                receiver: req.user._id,
+                isRead: false
+            },
+            {
+                $set: { isRead: true }
+            }
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "Messages marked as read",
+            updatedCount: result.modifiedCount
+        });
+
+    } catch (error) {
+        console.error("Mark Messages Read Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Server error"
+        });
+    }
+};
+
+
+
 module.exports = {
-    sendMessage
+    sendMessage,
+    getMessages,
+    markMessagesAsRead
 };
 
