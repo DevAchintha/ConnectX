@@ -1,0 +1,119 @@
+
+import { useEffect, useState } from "react";
+
+function Chat({ selectedUser }) {
+    const [messages, setMessages] = useState([]);
+    const [newMessage, setNewMessage] = useState("");
+    const [loading, setLoading] = useState(false);
+
+    const currentUser = JSON.parse(localStorage.getItem("user"));
+
+    useEffect(() => {
+        const fetchMessages = async () => {
+            try {
+                setLoading(true);
+
+                const token = localStorage.getItem("token");
+
+                const response = await fetch(
+                    `http://localhost:5000/api/messages/${selectedUser._id}`,
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    setMessages(data.messages);
+                }
+            } catch (error) {
+                console.error("Error fetching messages:", error);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        if (selectedUser?._id) {
+            fetchMessages();
+        }
+    }, [selectedUser]);
+
+    const handleSendMessage = async (e) => {
+        e.preventDefault();
+
+        if (!newMessage.trim()) return;
+
+        try {
+            const token = localStorage.getItem("token");
+
+            const response = await fetch(
+                "http://localhost:5000/api/messages/send",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        receiver: selectedUser._id,
+                        message: newMessage
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Message sending failed");
+            }
+
+            setMessages((prev) => [...prev, data.data]);
+            setNewMessage("");
+
+        } catch (error) {
+            console.error(error);
+        }
+    };
+
+    return (
+        <div>
+            <h2>{selectedUser.username}</h2>
+
+            <div>
+                {loading ? (
+                    <p>Loading messages...</p>
+                ) : messages.length === 0 ? (
+                    <p>No messages yet. Start a conversation!</p>
+                ) : (
+                    messages.map((msg) => (
+                        <p key={msg._id}>
+                            <strong>
+                                {String(msg.sender) === String(currentUser.id)
+                                    ? "You"
+                                    : selectedUser.username}
+                                :
+                            </strong>{" "}
+                            {msg.message}
+                        </p>
+                    ))
+                )}
+            </div>
+
+            <form onSubmit={handleSendMessage}>
+                <input
+                    type="text"
+                    placeholder="Type a message..."
+                    value={newMessage}
+                    onChange={(e) => setNewMessage(e.target.value)}
+                />
+
+                <button type="submit">Send</button>
+            </form>
+        </div>
+    );
+}
+
+export default Chat;

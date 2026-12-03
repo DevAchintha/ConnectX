@@ -1,25 +1,30 @@
 
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { socket } from "../socket";
 
 const SocketContext = createContext(null);
 
 export const SocketProvider = ({ children, user }) => {
+    const [onlineUsers, setOnlineUsers] = useState([]);
 
     useEffect(() => {
-        if (user?._id) {
+        if (user?.id) {
             socket.connect();
+            socket.emit("addUser", user.id);
 
-            socket.emit("addUser", user._id);
+            socket.on("getOnlineUsers", (users) => {
+                setOnlineUsers(users);
+            });
         }
 
         return () => {
+            socket.off("getOnlineUsers");
             socket.disconnect();
         };
     }, [user]);
 
     return (
-        <SocketContext.Provider value={{ socket }}>
+        <SocketContext.Provider value={{ socket, onlineUsers }}>
             {children}
         </SocketContext.Provider>
     );
