@@ -1,6 +1,6 @@
+
 import { useEffect, useState } from "react";
 import { useSocket } from "../contex/SocketContext";
-
 
 function Chat({ selectedUser }) {
     const [messages, setMessages] = useState([]);
@@ -8,9 +8,10 @@ function Chat({ selectedUser }) {
     const [loading, setLoading] = useState(false);
 
     const { socket } = useSocket();
-    
+
     const currentUser = JSON.parse(localStorage.getItem("user"));
 
+    // Fetch previous messages
     useEffect(() => {
         const fetchMessages = async () => {
             try {
@@ -44,10 +45,31 @@ function Chat({ selectedUser }) {
         }
     }, [selectedUser]);
 
+    // Listen for incoming real-time messages
+    useEffect(() => {
+        if (!selectedUser?._id || !currentUser?.id) return;
+
+        const handleReceiveMessage = (message) => {
+            if (
+                String(message.sender) === String(selectedUser._id) &&
+                String(message.receiver) === String(currentUser.id)
+            ) {
+                setMessages((prev) => [...prev, message]);
+            }
+        };
+
+        socket.on("receiveMessage", handleReceiveMessage);
+
+        return () => {
+            socket.off("receiveMessage", handleReceiveMessage);
+        };
+    }, [socket, selectedUser?._id, currentUser?.id]);
+
+    // Send message
     const handleSendMessage = async (e) => {
         e.preventDefault();
 
-        if (!newMessage.trim()) return;
+        if (!newMessage.trim() || !selectedUser?._id) return;
 
         try {
             const token = localStorage.getItem("token");
@@ -77,7 +99,7 @@ function Chat({ selectedUser }) {
             setNewMessage("");
 
         } catch (error) {
-            console.error(error);
+            console.error("Error sending message:", error);
         }
     };
 
