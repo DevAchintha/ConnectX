@@ -48,6 +48,11 @@ const sendMessage = async (req, res) => {
             message: message.trim()
         });
 
+        // Emit real-time message to receiver
+            const io = req.app.get("io");
+
+            io.to(receiver).emit("receiveMessage", newMessage);
+
         return res.status(201).json({
             success: true,
             message: "Message sent successfully",

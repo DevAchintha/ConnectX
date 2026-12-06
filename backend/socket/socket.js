@@ -15,13 +15,19 @@ const initializeSocket = (server) => {
         console.log("User connected:", socket.id);
 
         // Register online user
-        socket.on("addUser", (userId) => {
-            onlineUsers.set(userId, socket.id);
+        
+// Register online user
+socket.on("addUser", (userId) => {
+    onlineUsers.set(userId, socket.id);
 
-            io.emit("getOnlineUsers", Array.from(onlineUsers.keys()));
+    // Join a private room using the user's ID
+    socket.join(userId);
 
-            console.log("Online user:", userId);
-        });
+    io.emit("getOnlineUsers", Array.from(onlineUsers.keys()));
+
+    console.log("Online user:", userId);
+});
+
 
         // Handle user disconnect
         socket.on("disconnect", () => {
