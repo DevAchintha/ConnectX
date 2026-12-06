@@ -6,6 +6,7 @@ function Chat({ selectedUser }) {
     const [messages, setMessages] = useState([]);
     const [newMessage, setNewMessage] = useState("");
     const [loading, setLoading] = useState(false);
+    const [isTyping, setIsTyping] = useState(false);
 
     const { socket } = useSocket();
 
@@ -64,6 +65,58 @@ function Chat({ selectedUser }) {
             socket.off("receiveMessage", handleReceiveMessage);
         };
     }, [socket, selectedUser?._id, currentUser?.id]);
+
+    // Listen for typing events
+    useEffect(() => {
+        if (!selectedUser?._id) return;
+
+        setIsTyping(false);
+
+        const handleUserTyping = ({ senderId }) => {
+            if (String(senderId) === String(selectedUser._id)) {
+                setIsTyping(true);
+            }
+        };
+
+        const handleUserStopTyping = ({ senderId }) => {
+            if (String(senderId) === String(selectedUser._id)) {
+                setIsTyping(false);
+            }
+        };
+
+        socket.on("userTyping", handleUserTyping);
+        socket.on("userStopTyping", handleUserStopTyping);
+
+        return () => {
+            socket.off("userTyping", handleUserTyping);
+            socket.off("userStopTyping", handleUserStopTyping);
+        };
+    }, [socket, selectedUser?._id]);
+
+    // Emit typing and stopTyping events
+    useEffect(() => {
+        if (!selectedUser?._id || !currentUser?.id) return;
+
+        const typingData = {
+            receiverId: selectedUser._id,
+            senderId: currentUser.id
+        };
+
+        if (!newMessage.trim()) {
+            socket.emit("stopTyping", typingData);
+            return;
+        }
+
+        socket.emit("typing", typingData);
+
+        const timeout = setTimeout(() => {
+            socket.emit("stopTyping", typingData);
+        }, 1000);
+
+        return () => {
+            clearTimeout(timeout);
+        };
+    }, [newMessage, selectedUser?._id, currentUser?.id, socket]);
 
     // Send message
     const handleSendMessage = async (e) => {
@@ -127,6 +180,10 @@ function Chat({ selectedUser }) {
                 )}
             </div>
 
+            {isTyping && (
+                <p>{selectedUser.username} is typing...</p>
+            )}
+
             <form onSubmit={handleSendMessage}>
                 <input
                     type="text"
@@ -142,3 +199,4 @@ function Chat({ selectedUser }) {
 }
 
 export default Chat;
+
