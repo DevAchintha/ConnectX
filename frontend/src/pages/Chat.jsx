@@ -1,11 +1,14 @@
-
 import { useEffect, useState } from "react";
+import { useSocket } from "../contex/SocketContext";
+
 
 function Chat({ selectedUser }) {
     const [messages, setMessages] = useState([]);
     const [newMessage, setNewMessage] = useState("");
     const [loading, setLoading] = useState(false);
 
+    const { socket } = useSocket();
+    
     const currentUser = JSON.parse(localStorage.getItem("user"));
 
     useEffect(() => {
