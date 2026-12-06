@@ -1,162 +1,182 @@
-
 const Message = require("../models/Message");
 const mongoose = require("mongoose");
 
 // Send Message
 const sendMessage = async (req, res) => {
-    try {
-        const { receiver, message } = req.body;
+  try {
+    const { receiver, message } = req.body;
 
-        // Validate receiver ID
-        if (!mongoose.Types.ObjectId.isValid(receiver)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid receiver ID"
-            });
-        }
-
-        // Validate message
-        if (!message || !message.trim()) {
-            return res.status(400).json({
-                success: false,
-                message: "Message cannot be empty"
-            });
-        }
-
-        // Check receiver exists
-        const User = require("../models/User");
-        const receiverUser = await User.findById(receiver);
-
-        if (!receiverUser) {
-            return res.status(404).json({
-                success: false,
-                message: "Receiver not found"
-            });
-        }
-
-        // Prevent sending message to yourself
-        if (req.user._id.toString() === receiver) {
-            return res.status(400).json({
-                success: false,
-                message: "You cannot send a message to yourself"
-            });
-        }
-
-        const newMessage = await Message.create({
-            sender: req.user._id,
-            receiver,
-            message: message.trim()
-        });
-
-        // Emit real-time message to receiver
-            const io = req.app.get("io");
-
-            io.to(receiver).emit("receiveMessage", newMessage);
-
-        return res.status(201).json({
-            success: true,
-            message: "Message sent successfully",
-            data: newMessage
-        });
-
-    } catch (error) {
-        console.error("Send Message Error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Server error"
-        });
+    if (!mongoose.Types.ObjectId.isValid(receiver)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid receiver ID",
+      });
     }
+
+    if (!message || !message.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Message cannot be empty",
+      });
+    }
+
+    const User = require("../models/User");
+    const receiverUser = await User.findById(receiver);
+
+    if (!receiverUser) {
+      return res.status(404).json({
+        success: false,
+        message: "Receiver not found",
+      });
+    }
+
+    if (req.user._id.toString() === receiver) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot send a message to yourself",
+      });
+    }
+
+    const io = req.app.get("io");
+
+    // Check whether receiver is online
+    const receiverRoom = io?.sockets?.adapter?.rooms?.get(receiver);
+    const receiverOnline = receiverRoom && receiverRoom.size > 0;
+
+    const newMessage = await Message.create({
+      sender: req.user._id,
+      receiver,
+      message: message.trim(),
+      status: receiverOnline ? "delivered" : "sent",
+    });
+
+    // Send real-time message to receiver
+    if (io) {
+      io.to(receiver).emit("receiveMessage", newMessage);
+
+      // Notify sender if message is delivered
+      if (receiverOnline) {
+        io.to(req.user._id.toString()).emit("messageStatusUpdate", {
+          messageId: newMessage._id,
+          status: "delivered",
+        });
+      }
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: "Message sent successfully",
+      data: newMessage,
+    });
+  } catch (error) {
+    console.error("Send Message Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
 };
 
-
+// Get Messages
 const getMessages = async (req, res) => {
-    try {
-        const { userId } = req.params;
+  try {
+    const { userId } = req.params;
 
-        // Validate user ID
-        if (!mongoose.Types.ObjectId.isValid(userId)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid user ID"
-            });
-        }
-
-        // Find messages between logged-in user and selected user
-        const messages = await Message.find({
-            $or: [
-                {
-                    sender: req.user._id,
-                    receiver: userId
-                },
-                {
-                    sender: userId,
-                    receiver: req.user._id
-                }
-            ]
-        }).sort({ createdAt: 1 });
-
-        return res.status(200).json({
-            success: true,
-            message: "Messages fetched successfully",
-            count: messages.length,
-            messages
-        });
-
-    } catch (error) {
-        console.error("Get Messages Error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Server error"
-        });
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user ID",
+      });
     }
+
+    const messages = await Message.find({
+      $or: [
+        {
+          sender: req.user._id,
+          receiver: userId,
+        },
+        {
+          sender: userId,
+          receiver: req.user._id,
+        },
+      ],
+    }).sort({ createdAt: 1 });
+
+    return res.status(200).json({
+      success: true,
+      message: "Messages fetched successfully",
+      count: messages.length,
+      messages,
+    });
+  } catch (error) {
+    console.error("Get Messages Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
 };
 
-
+// Mark Messages as Read
 const markMessagesAsRead = async (req, res) => {
-    try {
-        const { senderId } = req.params;
+  try {
+    const { senderId } = req.params;
 
-        if (!mongoose.Types.ObjectId.isValid(senderId)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid sender ID"
-            });
-        }
-
-        const result = await Message.updateMany(
-            {
-                sender: senderId,
-                receiver: req.user._id,
-                isRead: false
-            },
-            {
-                $set: { isRead: true }
-            }
-        );
-
-        return res.status(200).json({
-            success: true,
-            message: "Messages marked as read",
-            updatedCount: result.modifiedCount
-        });
-
-    } catch (error) {
-        console.error("Mark Messages Read Error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Server error"
-        });
+    if (!mongoose.Types.ObjectId.isValid(senderId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid sender ID",
+      });
     }
+
+    const unreadMessages = await Message.find({
+      sender: senderId,
+      receiver: req.user._id,
+      status: { $ne: "read" },
+    }).select("_id");
+
+    if (unreadMessages.length > 0) {
+      await Message.updateMany(
+        {
+          sender: senderId,
+          receiver: req.user._id,
+          status: { $ne: "read" },
+        },
+        {
+          $set: { status: "read" },
+        },
+      );
+
+      const io = req.app.get("io");
+
+      // Notify original sender that messages have been read
+      if (io) {
+        io.to(senderId).emit("messageStatusUpdate", {
+          messageIds: unreadMessages.map((msg) => msg._id),
+          status: "read",
+        });
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Messages marked as read",
+      updatedCount: unreadMessages.length,
+    });
+  } catch (error) {
+    console.error("Mark Messages Read Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
 };
-
-
 
 module.exports = {
-    sendMessage,
-    getMessages,
-    markMessagesAsRead
+  sendMessage,
+  getMessages,
+  markMessagesAsRead,
 };
-
