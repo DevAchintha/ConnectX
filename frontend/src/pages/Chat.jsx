@@ -66,6 +66,31 @@ function Chat({ selectedUser }) {
         };
     }, [socket, selectedUser?._id, currentUser?.id]);
 
+    // Listen for message status updates
+    useEffect(() => {
+        const handleMessageStatusUpdate = ({
+            messageId,
+            messageIds,
+            status
+        }) => {
+            const updatedIds = messageIds || (messageId ? [messageId] : []);
+
+            setMessages((prev) =>
+                prev.map((msg) =>
+                    updatedIds.some((id) => String(id) === String(msg._id))
+                        ? { ...msg, status }
+                        : msg
+                )
+            );
+        };
+
+        socket.on("messageStatusUpdate", handleMessageStatusUpdate);
+
+        return () => {
+            socket.off("messageStatusUpdate", handleMessageStatusUpdate);
+        };
+    }, [socket]);
+
     // Listen for typing events
     useEffect(() => {
         if (!selectedUser?._id) return;
@@ -117,6 +142,31 @@ function Chat({ selectedUser }) {
             clearTimeout(timeout);
         };
     }, [newMessage, selectedUser?._id, currentUser?.id, socket]);
+
+    // Mark incoming messages as read
+    useEffect(() => {
+        if (!selectedUser?._id || !currentUser?.id) return;
+
+        const markMessagesAsRead = async () => {
+            try {
+                const token = localStorage.getItem("token");
+
+                await fetch(
+                    `http://localhost:5000/api/messages/read/${selectedUser._id}`,
+                    {
+                        method: "PUT",
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+            } catch (error) {
+                console.error("Error marking messages as read:", error);
+            }
+        };
+
+        markMessagesAsRead();
+    }, [selectedUser?._id, currentUser?.id]);
 
     // Send message
     const handleSendMessage = async (e) => {
@@ -174,7 +224,21 @@ function Chat({ selectedUser }) {
                                     : selectedUser.username}
                                 :
                             </strong>{" "}
-                            {msg.message}
+                            {msg.message}{" "}
+
+                            {String(msg.sender) === String(currentUser.id) && (
+                                <span>
+                                    {msg.status === "read" ? (
+                                        <span style={{ color: "#34B7F1" }}>
+                                            ✓✓
+                                        </span>
+                                    ) : msg.status === "delivered" ? (
+                                        <span>✓✓</span>
+                                    ) : (
+                                        <span>✓</span>
+                                    )}
+                                </span>
+                            )}
                         </p>
                     ))
                 )}
@@ -199,4 +263,3 @@ function Chat({ selectedUser }) {
 }
 
 export default Chat;
-
