@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+﻿const mongoose = require("mongoose");
 
 const messageSchema = new mongoose.Schema(
   {
@@ -24,6 +24,18 @@ const messageSchema = new mongoose.Schema(
       type: String,
       enum: ["sent", "delivered", "read"],
       default: "sent",
+    },
+
+    deletedFor: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
+
+    isDeletedForEveryone: {
+      type: Boolean,
+      default: false,
     },
   },
   {
