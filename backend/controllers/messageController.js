@@ -120,6 +120,69 @@ const getMessages = async (req, res) => {
   }
 };
 
+// Delete Message For Me
+const deleteMessageForMe = async (req, res) => {
+  try {
+    const { messageId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(messageId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid message ID",
+      });
+    }
+
+    const message = await Message.findById(messageId);
+
+    if (!message) {
+      return res.status(404).json({
+        success: false,
+        message: "Message not found",
+      });
+    }
+
+    const userId = req.user._id.toString();
+
+    // Check whether the logged-in user is sender or receiver
+    if (
+      message.sender.toString() !== userId &&
+      message.receiver.toString() !== userId
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to delete this message",
+      });
+    }
+
+    // Add user to deletedFor only once
+    if (!message.deletedFor.some((id) => id.toString() === userId)) {
+      message.deletedFor.push(req.user._id);
+      await message.save();
+    }
+
+    // Notify the current user through Socket.IO
+    const io = req.app.get("io");
+
+    if (io) {
+      io.to(userId).emit("messageDeletedForMe", {
+        messageId: message._id,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Message deleted successfully",
+    });
+  } catch (error) {
+    console.error("Delete Message For Me Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};
+
 // Mark Messages as Read
 const markMessagesAsRead = async (req, res) => {
   try {
@@ -180,5 +243,5 @@ module.exports = {
   sendMessage,
   getMessages,
   markMessagesAsRead,
+  deleteMessageForMe,
 };
-
