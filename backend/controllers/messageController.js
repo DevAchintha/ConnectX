@@ -107,8 +107,7 @@ const getMessages = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Messages fetched successfully",
-      count: messages.length,
-      messages,
+      data: messages,
     });
   } catch (error) {
     console.error("Get Messages Error:", error);
@@ -183,6 +182,87 @@ const deleteMessageForMe = async (req, res) => {
   }
 };
 
+// Delete Message For Everyone
+const deleteMessageForEveryone = async (req, res) => {
+  try {
+    const { messageId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(messageId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid message ID",
+      });
+    }
+
+    const message = await Message.findById(messageId);
+
+    if (!message) {
+      return res.status(404).json({
+        success: false,
+        message: "Message not found",
+      });
+    }
+
+    const userId = req.user._id.toString();
+
+    // Only the original sender can delete for everyone
+    if (message.sender.toString() !== userId) {
+      return res.status(403).json({
+        success: false,
+        message: "Only the sender can delete this message for everyone",
+      });
+    }
+
+    if (message.isDeletedForEveryone) {
+      return res.status(400).json({
+        success: false,
+        message: "Message has already been deleted for everyone",
+      });
+    }
+
+    // Replace original message content
+    message.message = "This message was deleted";
+    message.isDeletedForEveryone = true;
+
+    await message.save();
+
+    const io = req.app.get("io");
+
+    // Notify both sender and receiver in real time
+    if (io) {
+      const deletedMessage = {
+        messageId: message._id,
+        message: message.message,
+        isDeletedForEveryone: true,
+      };
+
+      io.to(userId).emit("messageDeletedForEveryone", deletedMessage);
+
+      io.to(message.receiver.toString()).emit(
+        "messageDeletedForEveryone",
+        deletedMessage,
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Message deleted for everyone successfully",
+      data: {
+        messageId: message._id,
+        message: message.message,
+        isDeletedForEveryone: message.isDeletedForEveryone,
+      },
+    });
+  } catch (error) {
+    console.error("Delete Message For Everyone Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};
+
 // Mark Messages as Read
 const markMessagesAsRead = async (req, res) => {
   try {
@@ -227,7 +307,6 @@ const markMessagesAsRead = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Messages marked as read",
-      updatedCount: unreadMessages.length,
     });
   } catch (error) {
     console.error("Mark Messages Read Error:", error);
@@ -244,4 +323,5 @@ module.exports = {
   getMessages,
   markMessagesAsRead,
   deleteMessageForMe,
+  deleteMessageForEveryone,
 };
