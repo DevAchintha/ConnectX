@@ -101,6 +101,7 @@ const getMessages = async (req, res) => {
           receiver: req.user._id,
         },
       ],
+      deletedFor: { $ne: req.user._id },
     }).sort({ createdAt: 1 });
 
     return res.status(200).json({
