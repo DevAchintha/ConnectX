@@ -4,6 +4,7 @@ const router = express.Router();
 const {
   sendMessage,
   getMessages,
+  getRecentConversations,
   markMessagesAsRead,
   deleteMessageForMe,
   deleteMessageForEveryone,
@@ -13,6 +14,9 @@ const { protect } = require("../middleware/authMiddleware");
 
 // Send message
 router.post("/send", protect, sendMessage);
+
+// Get recent conversations
+router.get("/conversations", protect, getRecentConversations);
 
 // Mark messages as read
 router.put("/read/:senderId", protect, markMessagesAsRead);
