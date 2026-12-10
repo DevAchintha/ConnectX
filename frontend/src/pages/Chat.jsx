@@ -239,6 +239,45 @@ function Chat({ selectedUser }) {
         }
     };
 
+    // Delete message for me
+    const handleDeleteForMe = async (messageId) => {
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this message for you?"
+        );
+
+        if (!confirmed) return;
+
+        try {
+            const token = localStorage.getItem("token");
+
+            const response = await fetch(
+                `http://localhost:5000/api/messages/${messageId}/me`,
+                {
+                    method: "DELETE",
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Message deletion failed");
+            }
+
+            setMessages((prevMessages) =>
+                prevMessages.filter(
+                    (msg) => String(msg._id) !== String(messageId)
+                )
+            );
+
+        } catch (error) {
+            console.error("Error deleting message for me:", error);
+            alert(error.message);
+        }
+    };
+
     // Send message
     const handleSendMessage = async (e) => {
         e.preventDefault();
@@ -310,9 +349,27 @@ function Chat({ selectedUser }) {
                                         ) : (
                                             <span>✓</span>
                                         )}
+                                    </>
+                                )}
 
+                            {!msg.isDeletedForEveryone && (
+                                <>
+                                    {" "}
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            handleDeleteForMe(msg._id)
+                                        }
+                                    >
+                                        Delete for Me
+                                    </button>
+                                </>
+                            )}
+
+                            {String(msg.sender) === String(currentUser.id) &&
+                                !msg.isDeletedForEveryone && (
+                                    <>
                                         {" "}
-
                                         <button
                                             type="button"
                                             onClick={() =>
