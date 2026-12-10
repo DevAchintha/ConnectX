@@ -194,6 +194,51 @@ function Chat({ selectedUser }) {
         markMessagesAsRead();
     }, [selectedUser?._id, currentUser?.id]);
 
+    // Delete message for everyone
+    const handleDeleteForEveryone = async (messageId) => {
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this message for everyone?"
+        );
+
+        if (!confirmed) return;
+
+        try {
+            const token = localStorage.getItem("token");
+
+            const response = await fetch(
+                `http://localhost:5000/api/messages/${messageId}/everyone`,
+                {
+                    method: "DELETE",
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    }
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Message deletion failed");
+            }
+
+            setMessages((prevMessages) =>
+                prevMessages.map((msg) =>
+                    String(msg._id) === String(messageId)
+                        ? {
+                            ...msg,
+                            message: "This message was deleted",
+                            isDeletedForEveryone: true
+                        }
+                        : msg
+                )
+            );
+
+        } catch (error) {
+            console.error("Error deleting message:", error);
+            alert(error.message);
+        }
+    };
+
     // Send message
     const handleSendMessage = async (e) => {
         e.preventDefault();
@@ -250,21 +295,34 @@ function Chat({ selectedUser }) {
                                     : selectedUser.username}
                                 :
                             </strong>{" "}
+
                             {msg.message}{" "}
 
-                            {String(msg.sender) === String(currentUser.id) && (
-                                <span>
-                                    {msg.status === "read" ? (
-                                        <span style={{ color: "#34B7F1" }}>
-                                            ✓✓
-                                        </span>
-                                    ) : msg.status === "delivered" ? (
-                                        <span>✓✓</span>
-                                    ) : (
-                                        <span>✓</span>
-                                    )}
-                                </span>
-                            )}
+                            {String(msg.sender) === String(currentUser.id) &&
+                                !msg.isDeletedForEveryone && (
+                                    <>
+                                        {msg.status === "read" ? (
+                                            <span style={{ color: "#34B7F1" }}>
+                                                ✓✓
+                                            </span>
+                                        ) : msg.status === "delivered" ? (
+                                            <span>✓✓</span>
+                                        ) : (
+                                            <span>✓</span>
+                                        )}
+
+                                        {" "}
+
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                handleDeleteForEveryone(msg._id)
+                                            }
+                                        >
+                                            Delete for Everyone
+                                        </button>
+                                    </>
+                                )}
                         </p>
                     ))
                 )}
