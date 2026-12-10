@@ -31,9 +31,12 @@ function Chat({ selectedUser }) {
 
                 const data = await response.json();
 
-                if (response.ok) {
-                    setMessages(data.messages);
+                if (!response.ok) {
+                    throw new Error(data.message || "Failed to fetch messages");
                 }
+
+                setMessages(data.data);
+
             } catch (error) {
                 console.error("Error fetching messages:", error);
             } finally {
@@ -88,6 +91,29 @@ function Chat({ selectedUser }) {
 
         return () => {
             socket.off("messageStatusUpdate", handleMessageStatusUpdate);
+        };
+    }, [socket]);
+
+    // Listen for message deletion for everyone
+    useEffect(() => {
+        const handleMessageDeleted = (deletedMessage) => {
+            setMessages((prevMessages) =>
+                prevMessages.map((msg) =>
+                    String(msg._id) === String(deletedMessage.messageId)
+                        ? {
+                            ...msg,
+                            message: deletedMessage.message,
+                            isDeletedForEveryone: true
+                        }
+                        : msg
+                )
+            );
+        };
+
+        socket.on("messageDeletedForEveryone", handleMessageDeleted);
+
+        return () => {
+            socket.off("messageDeletedForEveryone", handleMessageDeleted);
         };
     }, [socket]);
 
