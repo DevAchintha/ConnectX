@@ -263,6 +263,101 @@ const deleteMessageForEveryone = async (req, res) => {
   }
 };
 
+// Get Recent Conversations
+const getRecentConversations = async (req, res) => {
+  try {
+    const userId = req.user._id;
+
+    const conversations = await Message.aggregate([
+      {
+        $match: {
+          $or: [{ sender: userId }, { receiver: userId }],
+          deletedFor: { $ne: userId },
+        },
+      },
+      {
+        $sort: { createdAt: -1 },
+      },
+      {
+        $addFields: {
+          otherUserId: {
+            $cond: [{ $eq: ["$sender", userId] }, "$receiver", "$sender"],
+          },
+        },
+      },
+      {
+        $group: {
+          _id: "$otherUserId",
+          lastMessage: { $first: "$$ROOT" },
+          unreadCount: {
+            $sum: {
+              $cond: [
+                {
+                  $and: [
+                    { $eq: ["$receiver", userId] },
+                    { $ne: ["$status", "read"] },
+                    { $ne: ["$isDeletedForEveryone", true] },
+                  ],
+                },
+                1,
+                0,
+              ],
+            },
+          },
+        },
+      },
+      {
+        $lookup: {
+          from: "users",
+          localField: "_id",
+          foreignField: "_id",
+          as: "user",
+        },
+      },
+      {
+        $unwind: "$user",
+      },
+      {
+        $project: {
+          _id: 0,
+          user: {
+            _id: "$user._id",
+            username: "$user.username",
+            profilePicture: "$user.profilePicture",
+            bio: "$user.bio",
+          },
+          lastMessage: {
+            _id: "$lastMessage._id",
+            message: "$lastMessage.message",
+            sender: "$lastMessage.sender",
+            receiver: "$lastMessage.receiver",
+            status: "$lastMessage.status",
+            isDeletedForEveryone: "$lastMessage.isDeletedForEveryone",
+            createdAt: "$lastMessage.createdAt",
+          },
+          unreadCount: 1,
+        },
+      },
+      {
+        $sort: { "lastMessage.createdAt": -1 },
+      },
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      message: "Recent conversations fetched successfully",
+      data: conversations,
+    });
+  } catch (error) {
+    console.error("Get Recent Conversations Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};
+
 // Mark Messages as Read
 const markMessagesAsRead = async (req, res) => {
   try {
@@ -321,6 +416,7 @@ const markMessagesAsRead = async (req, res) => {
 module.exports = {
   sendMessage,
   getMessages,
+  getRecentConversations,
   markMessagesAsRead,
   deleteMessageForMe,
   deleteMessageForEveryone,
