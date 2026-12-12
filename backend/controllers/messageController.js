@@ -1,5 +1,30 @@
+
 const Message = require("../models/Message");
 const mongoose = require("mongoose");
+const User = require("../models/User");
+const cloudinary = require("../config/cloudinary");
+const { Readable } = require("stream");
+
+// Upload file buffer to Cloudinary
+const uploadToCloudinary = (file) => {
+  return new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      {
+        folder: "connectx/messages",
+        resource_type: "auto",
+      },
+      (error, result) => {
+        if (error) {
+          return reject(error);
+        }
+
+        resolve(result);
+      }
+    );
+
+    Readable.from(file.buffer).pipe(uploadStream);
+  });
+};
 
 // Send Message
 const sendMessage = async (req, res) => {
@@ -20,7 +45,6 @@ const sendMessage = async (req, res) => {
       });
     }
 
-    const User = require("../models/User");
     const receiverUser = await User.findById(receiver);
 
     if (!receiverUser) {
@@ -74,6 +98,101 @@ const sendMessage = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Server error",
+    });
+  }
+};
+
+// Send Attachment
+const sendAttachment = async (req, res) => {
+  try {
+    const { receiver } = req.body;
+    const file = req.file;
+
+    // Check file
+    if (!file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a file",
+      });
+    }
+
+    // Validate receiver ID
+    if (!mongoose.Types.ObjectId.isValid(receiver)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid receiver ID",
+      });
+    }
+
+    // Check receiver exists
+    const receiverUser = await User.findById(receiver);
+
+    if (!receiverUser) {
+      return res.status(404).json({
+        success: false,
+        message: "Receiver not found",
+      });
+    }
+
+    // Prevent sending files to yourself
+    if (req.user._id.toString() === receiver) {
+      return res.status(400).json({
+        success: false,
+        message: "You cannot send a file to yourself",
+      });
+    }
+
+    // Upload file to Cloudinary
+    const uploadResult = await uploadToCloudinary(file);
+
+    // Determine message type
+    const messageType = file.mimetype.startsWith("image/")
+      ? "image"
+      : "file";
+
+    const io = req.app.get("io");
+
+    // Check receiver online status
+    const receiverRoom = io?.sockets?.adapter?.rooms?.get(receiver);
+    const receiverOnline = receiverRoom && receiverRoom.size > 0;
+
+    // Save attachment message
+    const newMessage = await Message.create({
+      sender: req.user._id,
+      receiver,
+      message: file.originalname,
+      messageType,
+      fileUrl: uploadResult.secure_url,
+      fileName: file.originalname,
+      fileMimeType: file.mimetype,
+      fileSize: file.size,
+      status: receiverOnline ? "delivered" : "sent",
+    });
+
+    // Send real-time attachment to receiver
+    if (io) {
+      io.to(receiver).emit("receiveMessage", newMessage);
+
+      // Notify sender if delivered
+      if (receiverOnline) {
+        io.to(req.user._id.toString()).emit("messageStatusUpdate", {
+          messageId: newMessage._id,
+          status: "delivered",
+        });
+      }
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: "Attachment sent successfully",
+      data: newMessage,
+    });
+  } catch (error) {
+    console.error("Send Attachment Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to upload attachment",
     });
   }
 };
@@ -142,7 +261,7 @@ const deleteMessageForMe = async (req, res) => {
 
     const userId = req.user._id.toString();
 
-    // Check whether the logged-in user is sender or receiver
+    // Check whether logged-in user is sender or receiver
     if (
       message.sender.toString() !== userId &&
       message.receiver.toString() !== userId
@@ -159,7 +278,7 @@ const deleteMessageForMe = async (req, res) => {
       await message.save();
     }
 
-    // Notify the current user through Socket.IO
+    // Notify current user through Socket.IO
     const io = req.app.get("io");
 
     if (io) {
@@ -205,7 +324,7 @@ const deleteMessageForEveryone = async (req, res) => {
 
     const userId = req.user._id.toString();
 
-    // Only the original sender can delete for everyone
+    // Only original sender can delete for everyone
     if (message.sender.toString() !== userId) {
       return res.status(403).json({
         success: false,
@@ -228,7 +347,7 @@ const deleteMessageForEveryone = async (req, res) => {
 
     const io = req.app.get("io");
 
-    // Notify both sender and receiver in real time
+    // Notify both sender and receiver
     if (io) {
       const deletedMessage = {
         messageId: message._id,
@@ -240,7 +359,7 @@ const deleteMessageForEveryone = async (req, res) => {
 
       io.to(message.receiver.toString()).emit(
         "messageDeletedForEveryone",
-        deletedMessage,
+        deletedMessage
       );
     }
 
@@ -385,7 +504,7 @@ const markMessagesAsRead = async (req, res) => {
         },
         {
           $set: { status: "read" },
-        },
+        }
       );
 
       const io = req.app.get("io");
@@ -415,6 +534,7 @@ const markMessagesAsRead = async (req, res) => {
 
 module.exports = {
   sendMessage,
+  sendAttachment,
   getMessages,
   getRecentConversations,
   markMessagesAsRead,
