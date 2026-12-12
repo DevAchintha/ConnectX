@@ -1,16 +1,25 @@
+
+// Load environment variables FIRST
+require("dotenv").config();
+
 const dns = require("node:dns");
-const messageRoutes = require("./routes/messageRoutes");
 const http = require("http");
-const initializeSocket = require("./socket/socket");
+const express = require("express");
+const cors = require("cors");
+
 // Use public DNS servers for MongoDB Atlas SRV lookup
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
 
+// Routes
 const authRoutes = require("./routes/authRoutes");
-const express = require("express");
-const cors = require("cors");
-require("dotenv").config();
 const userRoutes = require("./routes/userRoutes");
+const messageRoutes = require("./routes/messageRoutes");
+
+// Database
 const connectDB = require("./config/db");
+
+// Socket.IO
+const initializeSocket = require("./socket/socket");
 
 const app = express();
 const server = http.createServer(app);
@@ -22,15 +31,19 @@ app.set("io", io);
 app.use(
   cors({
     origin: "http://localhost:5173",
-  }),
+  })
 );
 
 app.use(express.json());
+
+// API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/messages", messageRoutes);
+
 // Connect MongoDB
 connectDB();
-app.use("/api/messages", messageRoutes);
+
 // Test API
 app.get("/", (req, res) => {
   res.status(200).json({
@@ -39,10 +52,9 @@ app.get("/", (req, res) => {
   });
 });
 
-// Start server
+// Start Server
 const PORT = process.env.PORT || 5000;
 
 server.listen(PORT, () => {
-    console.log(`ConnectX server running on port ${PORT}`);
+  console.log(`ConnectX server running on port ${PORT}`);
 });
-
