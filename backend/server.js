@@ -1,6 +1,5 @@
-
 // Load environment variables FIRST
-require("dotenv").config();
+require("dotenv").config({ override: true });
 
 const dns = require("node:dns");
 const http = require("http");
@@ -31,7 +30,7 @@ app.set("io", io);
 app.use(
   cors({
     origin: "http://localhost:5173",
-  })
+  }),
 );
 
 app.use(express.json());
