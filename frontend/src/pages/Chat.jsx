@@ -8,6 +8,10 @@ function Chat({ selectedUser }) {
     const [loading, setLoading] = useState(false);
     const [isTyping, setIsTyping] = useState(false);
 
+    // Attachment states
+    const [selectedFile, setSelectedFile] = useState(null);
+    const [uploading, setUploading] = useState(false);
+
     const { socket } = useSocket();
 
     const currentUser = JSON.parse(localStorage.getItem("user"));
@@ -278,7 +282,7 @@ function Chat({ selectedUser }) {
         }
     };
 
-    // Send message
+    // Send text message
     const handleSendMessage = async (e) => {
         e.preventDefault();
 
@@ -313,13 +317,154 @@ function Chat({ selectedUser }) {
 
         } catch (error) {
             console.error("Error sending message:", error);
+            alert(error.message);
         }
     };
+
+    // Select attachment
+    const handleFileSelect = (e) => {
+        const file = e.target.files[0];
+
+        if (!file) return;
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/gif",
+            "image/webp",
+            "application/pdf"
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            alert("Only JPG, PNG, GIF, WEBP and PDF files are allowed.");
+            e.target.value = "";
+            return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+            alert("File size must be less than 10MB.");
+            e.target.value = "";
+            return;
+        }
+
+        setSelectedFile(file);
+    };
+
+    // Upload image or PDF attachment
+    const handleSendAttachment = async (e) => {
+        e.preventDefault();
+
+        if (!selectedFile || !selectedUser?._id) return;
+
+        try {
+            setUploading(true);
+
+            const token = localStorage.getItem("token");
+
+            const formData = new FormData();
+
+            formData.append("receiver", selectedUser._id);
+            formData.append("file", selectedFile);
+
+            const response = await fetch(
+                "http://localhost:5000/api/messages/upload",
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: formData
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Attachment upload failed");
+            }
+
+            setMessages((prev) => [...prev, data.data]);
+            setSelectedFile(null);
+
+            const fileInput = document.getElementById("chat-file-input");
+
+            if (fileInput) {
+                fileInput.value = "";
+            }
+
+        } catch (error) {
+            console.error("Error uploading attachment:", error);
+            alert(error.message);
+        } finally {
+            setUploading(false);
+        }
+    };
+
+    // Display message attachment
+
+// Display message attachment
+const renderAttachment = (msg) => {
+    if (!msg.fileUrl) return null;
+
+    // Force Cloudinary to download the file
+    const downloadUrl = msg.fileUrl.replace(
+        "/upload/",
+        "/upload/fl_attachment/"
+    );
+
+    if (msg.messageType === "image") {
+        return (
+            <div style={{ marginTop: "8px" }}>
+                <a
+                    href={msg.fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <img
+                        src={msg.fileUrl}
+                        alt={msg.fileName || "Shared image"}
+                        style={{
+                            maxWidth: "250px",
+                            maxHeight: "250px",
+                            objectFit: "contain",
+                            borderRadius: "8px",
+                            display: "block"
+                        }}
+                    />
+                </a>
+
+                <a
+                    href={downloadUrl}
+                    style={{ display: "inline-block", marginTop: "6px" }}
+                >
+                    ⬇ Download Image
+                </a>
+            </div>
+        );
+    }
+
+    if (msg.messageType === "file") {
+        return (
+            <div style={{ marginTop: "8px" }}>
+                <a
+                    href={downloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    📄 {msg.fileName || "Download file"} ⬇
+                </a>
+            </div>
+        );
+    }
+
+    return null;
+};
 
     return (
         <div>
             <h2>{selectedUser.username}</h2>
 
+            {/* Messages */}
             <div>
                 {loading ? (
                     <p>Loading messages...</p>
@@ -327,60 +472,63 @@ function Chat({ selectedUser }) {
                     <p>No messages yet. Start a conversation!</p>
                 ) : (
                     messages.map((msg) => (
-                        <p key={msg._id}>
-                            <strong>
-                                {String(msg.sender) === String(currentUser.id)
-                                    ? "You"
-                                    : selectedUser.username}
-                                :
-                            </strong>{" "}
+                        <div key={msg._id} style={{ marginBottom: "15px" }}>
+                            <p>
+                                <strong>
+                                    {String(msg.sender) === String(currentUser.id)
+                                        ? "You"
+                                        : selectedUser.username}
+                                    :
+                                </strong>{" "}
 
-                            {msg.message}{" "}
-
-                            {String(msg.sender) === String(currentUser.id) &&
-                                !msg.isDeletedForEveryone && (
+                                {msg.isDeletedForEveryone ? (
+                                    <i>This message was deleted</i>
+                                ) : (
                                     <>
-                                        {msg.status === "read" ? (
-                                            <span style={{ color: "#34B7F1" }}>
-                                                ✓✓
-                                            </span>
-                                        ) : msg.status === "delivered" ? (
-                                            <span>✓✓</span>
-                                        ) : (
-                                            <span>✓</span>
-                                        )}
+                                        {msg.messageType === "text" && msg.message}
+                                        {renderAttachment(msg)}
                                     </>
                                 )}
 
+                                {" "}
+
+                                {String(msg.sender) === String(currentUser.id) &&
+                                    !msg.isDeletedForEveryone && (
+                                        <>
+                                            {msg.status === "read" ? (
+                                                <span style={{ color: "#34B7F1" }}>
+                                                    ✓✓
+                                                </span>
+                                            ) : msg.status === "delivered" ? (
+                                                <span>✓✓</span>
+                                            ) : (
+                                                <span>✓</span>
+                                            )}
+                                        </>
+                                    )}
+                            </p>
+
                             {!msg.isDeletedForEveryone && (
-                                <>
-                                    {" "}
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            handleDeleteForMe(msg._id)
-                                        }
-                                    >
-                                        Delete for Me
-                                    </button>
-                                </>
+                                <button
+                                    type="button"
+                                    onClick={() => handleDeleteForMe(msg._id)}
+                                >
+                                    Delete for Me
+                                </button>
                             )}
 
                             {String(msg.sender) === String(currentUser.id) &&
                                 !msg.isDeletedForEveryone && (
-                                    <>
-                                        {" "}
-                                        <button
-                                            type="button"
-                                            onClick={() =>
-                                                handleDeleteForEveryone(msg._id)
-                                            }
-                                        >
-                                            Delete for Everyone
-                                        </button>
-                                    </>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            handleDeleteForEveryone(msg._id)
+                                        }
+                                    >
+                                        Delete for Everyone
+                                    </button>
                                 )}
-                        </p>
+                        </div>
                     ))
                 )}
             </div>
@@ -389,6 +537,51 @@ function Chat({ selectedUser }) {
                 <p>{selectedUser.username} is typing...</p>
             )}
 
+            {/* Attachment selection */}
+            <form onSubmit={handleSendAttachment}>
+                <input
+                    id="chat-file-input"
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
+                    onChange={handleFileSelect}
+                    disabled={uploading}
+                />
+
+                {selectedFile && (
+                    <div>
+                        <p>
+                            Selected: {selectedFile.name}
+                        </p>
+
+                        <button
+                            type="submit"
+                            disabled={uploading}
+                        >
+                            {uploading ? "Uploading..." : "Send Attachment"}
+                        </button>
+
+                        <button
+                            type="button"
+                            disabled={uploading}
+                            onClick={() => {
+                                setSelectedFile(null);
+
+                                const fileInput = document.getElementById(
+                                    "chat-file-input"
+                                );
+
+                                if (fileInput) {
+                                    fileInput.value = "";
+                                }
+                            }}
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                )}
+            </form>
+
+            {/* Text message input */}
             <form onSubmit={handleSendMessage}>
                 <input
                     type="text"
