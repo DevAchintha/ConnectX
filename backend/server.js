@@ -1,11 +1,11 @@
-
 // Load environment variables FIRST
-require("dotenv").config();
+require("dotenv").config({ override: true });
 
 const dns = require("node:dns");
 const http = require("http");
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 
 // Use public DNS servers for MongoDB Atlas SRV lookup
 dns.setServers(["8.8.8.8", "1.1.1.1"]);
@@ -31,10 +31,13 @@ app.set("io", io);
 app.use(
   cors({
     origin: "http://localhost:5173",
-  })
+  }),
 );
 
 app.use(express.json());
+
+// Serve locally stored attachments
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // API Routes
 app.use("/api/auth", authRoutes);
