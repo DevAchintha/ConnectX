@@ -401,50 +401,64 @@ function Chat({ selectedUser }) {
     };
 
     // Display message attachment
-    const renderAttachment = (msg) => {
-        if (!msg.fileUrl) return null;
 
-        if (msg.messageType === "image") {
-            return (
-                <div style={{ marginTop: "8px" }}>
-                    <a
-                        href={msg.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        <img
-                            src={msg.fileUrl}
-                            alt={msg.fileName || "Shared image"}
-                            style={{
-                                maxWidth: "250px",
-                                maxHeight: "250px",
-                                objectFit: "contain",
-                                borderRadius: "8px",
-                                display: "block"
-                            }}
-                        />
-                    </a>
-                </div>
-            );
-        }
+// Display message attachment
+const renderAttachment = (msg) => {
+    if (!msg.fileUrl) return null;
 
-        if (msg.messageType === "file") {
-            return (
-                <div style={{ marginTop: "8px" }}>
-                    <a
-                        href={msg.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={msg.fileName}
-                    >
-                        📄 {msg.fileName || "Download file"}
-                    </a>
-                </div>
-            );
-        }
+    // Force Cloudinary to download the file
+    const downloadUrl = msg.fileUrl.replace(
+        "/upload/",
+        "/upload/fl_attachment/"
+    );
 
-        return null;
-    };
+    if (msg.messageType === "image") {
+        return (
+            <div style={{ marginTop: "8px" }}>
+                <a
+                    href={msg.fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <img
+                        src={msg.fileUrl}
+                        alt={msg.fileName || "Shared image"}
+                        style={{
+                            maxWidth: "250px",
+                            maxHeight: "250px",
+                            objectFit: "contain",
+                            borderRadius: "8px",
+                            display: "block"
+                        }}
+                    />
+                </a>
+
+                <a
+                    href={downloadUrl}
+                    style={{ display: "inline-block", marginTop: "6px" }}
+                >
+                    ⬇ Download Image
+                </a>
+            </div>
+        );
+    }
+
+    if (msg.messageType === "file") {
+        return (
+            <div style={{ marginTop: "8px" }}>
+                <a
+                    href={downloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    📄 {msg.fileName || "Download file"} ⬇
+                </a>
+            </div>
+        );
+    }
+
+    return null;
+};
 
     return (
         <div>
