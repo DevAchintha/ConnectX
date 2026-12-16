@@ -2,29 +2,9 @@
 const Message = require("../models/Message");
 const mongoose = require("mongoose");
 const User = require("../models/User");
-const cloudinary = require("../config/cloudinary");
-const { Readable } = require("stream");
 
-// Upload file buffer to Cloudinary
-const uploadToCloudinary = (file) => {
-  return new Promise((resolve, reject) => {
-    const uploadStream = cloudinary.uploader.upload_stream(
-      {
-        folder: "connectx/messages",
-        resource_type: "auto",
-      },
-      (error, result) => {
-        if (error) {
-          return reject(error);
-        }
 
-        resolve(result);
-      }
-    );
 
-    Readable.from(file.buffer).pipe(uploadStream);
-  });
-};
 
 // Send Message
 const sendMessage = async (req, res) => {
@@ -142,8 +122,7 @@ const sendAttachment = async (req, res) => {
       });
     }
 
-    // Upload file to Cloudinary
-    const uploadResult = await uploadToCloudinary(file);
+    // File is saved locally by Multer
 
     // Determine message type
     const messageType = file.mimetype.startsWith("image/")
@@ -162,7 +141,7 @@ const sendAttachment = async (req, res) => {
       receiver,
       message: file.originalname,
       messageType,
-      fileUrl: uploadResult.secure_url,
+      fileUrl: `${req.protocol}://${req.get("host")}/uploads/${file.filename}`,
       fileName: file.originalname,
       fileMimeType: file.mimetype,
       fileSize: file.size,

@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+﻿const mongoose = require("mongoose");
 
 const messageSchema = new mongoose.Schema(
   {
@@ -27,7 +27,7 @@ const messageSchema = new mongoose.Schema(
       default: "text",
     },
 
-    // Cloudinary attachment details
+    // Local attachment details
     fileUrl: {
       type: String,
       default: null,
