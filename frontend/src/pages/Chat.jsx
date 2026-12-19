@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { useSocket } from "../contex/SocketContext";
 
@@ -362,7 +361,6 @@ function Chat({ selectedUser }) {
             const token = localStorage.getItem("token");
 
             const formData = new FormData();
-
             formData.append("receiver", selectedUser._id);
             formData.append("file", selectedFile);
 
@@ -461,138 +459,213 @@ const renderAttachment = (msg) => {
     return null;
 };
 
+
     return (
-        <div>
-            <h2>{selectedUser.username}</h2>
+        <div className="chat-panel">
+            <header className="chat-header">
+                <div className="chat-header-user">
+                    <div className="user-avatar">
+                        {selectedUser.profilePicture ? (
+                            <img
+                                src={selectedUser.profilePicture}
+                                alt={selectedUser.username}
+                            />
+                        ) : (
+                            <span>
+                                {selectedUser.username?.charAt(0).toUpperCase()}
+                            </span>
+                        )}
+                    </div>
 
-            {/* Messages */}
-            <div>
+                    <div>
+                        <h2>{selectedUser.username}</h2>
+                        <span className="chat-header-status">
+                            {isTyping
+                                ? "Typing..."
+                                : "ConnectX conversation"}
+                        </span>
+                    </div>
+                </div>
+
+                <div className="chat-header-label">
+                    <span className="online-dot" />
+                    Private chat
+                </div>
+            </header>
+
+            <div className="chat-messages">
                 {loading ? (
-                    <p>Loading messages...</p>
+                    <div className="chat-placeholder">
+                        Loading messages...
+                    </div>
                 ) : messages.length === 0 ? (
-                    <p>No messages yet. Start a conversation!</p>
-                ) : (
-                    messages.map((msg) => (
-                        <div key={msg._id} style={{ marginBottom: "15px" }}>
-                            <p>
-                                <strong>
-                                    {String(msg.sender) === String(currentUser.id)
-                                        ? "You"
-                                        : selectedUser.username}
-                                    :
-                                </strong>{" "}
-
-                                {msg.isDeletedForEveryone ? (
-                                    <i>This message was deleted</i>
-                                ) : (
-                                    <>
-                                        {msg.messageType === "text" && msg.message}
-                                        {renderAttachment(msg)}
-                                    </>
-                                )}
-
-                                {" "}
-
-                                {String(msg.sender) === String(currentUser.id) &&
-                                    !msg.isDeletedForEveryone && (
-                                        <>
-                                            {msg.status === "read" ? (
-                                                <span style={{ color: "#34B7F1" }}>
-                                                    ✓✓
-                                                </span>
-                                            ) : msg.status === "delivered" ? (
-                                                <span>✓✓</span>
-                                            ) : (
-                                                <span>✓</span>
-                                            )}
-                                        </>
-                                    )}
-                            </p>
-
-                            {!msg.isDeletedForEveryone && (
-                                <button
-                                    type="button"
-                                    onClick={() => handleDeleteForMe(msg._id)}
-                                >
-                                    Delete for Me
-                                </button>
-                            )}
-
-                            {String(msg.sender) === String(currentUser.id) &&
-                                !msg.isDeletedForEveryone && (
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            handleDeleteForEveryone(msg._id)
-                                        }
-                                    >
-                                        Delete for Everyone
-                                    </button>
-                                )}
+                    <div className="chat-placeholder">
+                        <div className="empty-chat-icon">
+                            <span>✉</span>
                         </div>
-                    ))
+                        <h3>Start a conversation</h3>
+                        <p>Send your first message to {selectedUser.username}.</p>
+                    </div>
+                ) : (
+                    messages.map((msg) => {
+                        const isOwn =
+                            String(msg.sender) === String(currentUser.id);
+
+                        return (
+                            <div
+                                key={msg._id}
+                                className={`message-row ${isOwn ? "own" : "other"}`}
+                            >
+                                <div className="message-content">
+                                    <div className="message-bubble">
+                                        {msg.isDeletedForEveryone ? (
+                                            <i className="deleted-message">
+                                                This message was deleted
+                                            </i>
+                                        ) : (
+                                            <>
+                                                {msg.messageType === "text" && (
+                                                    <p>{msg.message}</p>
+                                                )}
+                                                {renderAttachment(msg)}
+                                            </>
+                                        )}
+
+                                        {isOwn && !msg.isDeletedForEveryone && (
+                                            <span
+                                                className={`message-status ${
+                                                    msg.status === "read"
+                                                        ? "read"
+                                                        : ""
+                                                }`}
+                                            >
+                                                {msg.status === "read"
+                                                    ? "✓✓"
+                                                    : msg.status === "delivered"
+                                                        ? "✓✓"
+                                                        : "✓"}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {!msg.isDeletedForEveryone && (
+                                        <div className="message-actions">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleDeleteForMe(msg._id)
+                                                }
+                                            >
+                                                Delete for me
+                                            </button>
+
+                                            {isOwn && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        handleDeleteForEveryone(msg._id)
+                                                    }
+                                                >
+                                                    Delete for everyone
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+
+                {isTyping && (
+                    <div className="typing-indicator">
+                        <span />
+                        <span />
+                        <span />
+                        <small>{selectedUser.username} is typing...</small>
+                    </div>
                 )}
             </div>
 
-            {isTyping && (
-                <p>{selectedUser.username} is typing...</p>
-            )}
-
-            {/* Attachment selection */}
-            <form onSubmit={handleSendAttachment}>
-                <input
-                    id="chat-file-input"
-                    type="file"
-                    accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
-                    onChange={handleFileSelect}
-                    disabled={uploading}
-                />
-
+            <div className="chat-composer-area">
                 {selectedFile && (
-                    <div>
-                        <p>
-                            Selected: {selectedFile.name}
-                        </p>
-
-                        <button
-                            type="submit"
-                            disabled={uploading}
-                        >
-                            {uploading ? "Uploading..." : "Send Attachment"}
-                        </button>
+                    <div className="attachment-preview">
+                        <div>
+                            <strong>{selectedFile.name}</strong>
+                            <span>
+                                {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
+                            </span>
+                        </div>
 
                         <button
                             type="button"
                             disabled={uploading}
                             onClick={() => {
                                 setSelectedFile(null);
-
                                 const fileInput = document.getElementById(
                                     "chat-file-input"
                                 );
-
-                                if (fileInput) {
-                                    fileInput.value = "";
-                                }
+                                if (fileInput) fileInput.value = "";
                             }}
                         >
                             Cancel
                         </button>
                     </div>
                 )}
-            </form>
 
-            {/* Text message input */}
-            <form onSubmit={handleSendMessage}>
-                <input
-                    type="text"
-                    placeholder="Type a message..."
-                    value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
-                />
+                <form
+                    className="chat-composer"
+                    onSubmit={handleSendMessage}
+                >
+                    <label
+                        className="attachment-button"
+                        htmlFor="chat-file-input"
+                        title="Attach image or PDF"
+                    >
+                        +
+                    </label>
 
-                <button type="submit">Send</button>
-            </form>
+                    <input
+                        id="chat-file-input"
+                        className="hidden-file-input"
+                        type="file"
+                        accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
+                        onChange={handleFileSelect}
+                        disabled={uploading}
+                    />
+
+                    <input
+                        className="message-input"
+                        type="text"
+                        placeholder="Write your message..."
+                        value={newMessage}
+                        onChange={(e) => setNewMessage(e.target.value)}
+                    />
+
+                    {selectedFile ? (
+                        <button
+                            className="send-button"
+                            type="button"
+                            disabled={uploading}
+                            onClick={handleSendAttachment}
+                        >
+                            {uploading ? "Uploading..." : "Upload"}
+                        </button>
+                    ) : (
+                        <button
+                            className="send-button"
+                            type="submit"
+                            disabled={!newMessage.trim()}
+                        >
+                            Send
+                        </button>
+                    )}
+                </form>
+
+                <p className="composer-hint">
+                    Images and PDF files · Maximum size 10MB
+                </p>
+            </div>
         </div>
     );
 }
