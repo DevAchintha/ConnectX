@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { useSocket } from "../contex/SocketContext";
 import Chat from "./Chat";
@@ -12,7 +13,6 @@ function Home() {
     const token = localStorage.getItem("token");
     const currentUser = JSON.parse(localStorage.getItem("user"));
 
-    // Fetch all users
     useEffect(() => {
         const fetchUsers = async () => {
             try {
@@ -38,7 +38,6 @@ function Home() {
         fetchUsers();
     }, [token]);
 
-    // Fetch recent conversations
     const fetchConversations = useCallback(async () => {
         try {
             const response = await fetch(
@@ -68,7 +67,6 @@ function Home() {
         fetchConversations();
     }, [fetchConversations]);
 
-    // Refresh conversations when messages arrive
     useEffect(() => {
         const handleReceiveMessage = () => {
             fetchConversations();
@@ -87,7 +85,6 @@ function Home() {
         };
     }, [socket, fetchConversations]);
 
-    // Open chat
     const handleSelectUser = (user) => {
         setSelectedUser(user);
 
@@ -104,7 +101,6 @@ function Home() {
         onlineUsers.includes(user._id)
     ).length;
 
-    // Format message timestamp
     const formatTime = (date) => {
         if (!date) return "";
 
@@ -137,130 +133,187 @@ function Home() {
         return messageDate.toLocaleDateString();
     };
 
-    return (
-        <div>
-            <h1>ConnectX</h1>
-
-            <h2>Online Users Count: {onlineCount}</h2>
-
-            {/* Recent Conversations */}
-            <section>
-                <h2>Recent Conversations</h2>
-
-                {conversations.length === 0 ? (
-                    <p>No recent conversations yet.</p>
-                ) : (
-                    conversations.map((conversation) => {
-                        const user = conversation.user;
-                        const lastMessage = conversation.lastMessage;
-
-                        const isOnline = onlineUsers.includes(user._id);
-
-                        const isOwnMessage =
-                            String(lastMessage.sender) ===
-                            String(currentUser?.id);
-
-                        return (
-                            <div key={user._id}>
-                                <button
-                                    type="button"
-                                    onClick={() => handleSelectUser(user)}
-                                >
-                                    {user.profilePicture ? (
-                                        <img
-                                            src={user.profilePicture}
-                                            alt={user.username}
-                                            width="40"
-                                            height="40"
-                                            style={{
-                                                borderRadius: "50%",
-                                                objectFit: "cover"
-                                            }}
-                                        />
-                                    ) : (
-                                        <span>
-                                            {user.username
-                                                .charAt(0)
-                                                .toUpperCase()}
-                                        </span>
-                                    )}
-
-                                    <strong>{user.username}</strong>
-
-                                    <span>
-                                        {isOnline ? " 🟢 Online" : " ⚫ Offline"}
-                                    </span>
-
-                                    <p>
-                                        {isOwnMessage ? "You: " : ""}
-                                        {lastMessage.message}
-                                    </p>
-
-                                    <span>
-                                        {formatTime(lastMessage.createdAt)}
-                                    </span>
-
-                                    {conversation.unreadCount > 0 && (
-                                        <span>
-                                            {" "}
-                                            {conversation.unreadCount}
-                                        </span>
-                                    )}
-                                </button>
-                            </div>
-                        );
-                    })
-                )}
-            </section>
-
-            {/* All Users */}
-            <section>
-                <h2>Users</h2>
-
-                {users.map((user) => {
-                    const isOnline = onlineUsers.includes(user._id);
-
-                    return (
-                        <div key={user._id}>
-                            <button
-                                type="button"
-                                onClick={() => handleSelectUser(user)}
-                            >
-                                {user.profilePicture ? (
-                                    <img
-                                        src={user.profilePicture}
-                                        alt={user.username}
-                                        width="40"
-                                        height="40"
-                                        style={{
-                                            borderRadius: "50%",
-                                            objectFit: "cover"
-                                        }}
-                                    />
-                                ) : (
-                                    <span>
-                                        {user.username
-                                            .charAt(0)
-                                            .toUpperCase()}
-                                    </span>
-                                )}
-
-                                <strong>{user.username}</strong>
-
-                                <span>
-                                    {isOnline ? " 🟢 Online" : " ⚫ Offline"}
-                                </span>
-
-                                <span> - Chat</span>
-                            </button>
-                        </div>
-                    );
-                })}
-            </section>
-
-            {selectedUser && (
-                <Chat selectedUser={selectedUser} />
+    const renderAvatar = (user, size = "normal") => (
+        <div className={`user-avatar ${size}`}>
+            {user.profilePicture ? (
+                <img
+                    src={user.profilePicture}
+                    alt={user.username}
+                />
+            ) : (
+                <span>
+                    {user.username?.charAt(0).toUpperCase()}
+                </span>
             )}
+            {onlineUsers.includes(user._id) && (
+                <span className="avatar-online-dot" />
+            )}
+        </div>
+    );
+
+    return (
+        <div className="app-shell">
+            <aside className="sidebar">
+                <div className="sidebar-header">
+                    <div className="brand">
+                        <div className="brand-icon">C</div>
+                        <span>ConnectX</span>
+                    </div>
+
+                    <div className="sidebar-subtitle">
+                        Stay connected, always.
+                    </div>
+
+                    <div className="online-summary">
+                        <span className="online-dot" />
+                        <span>{onlineCount} users online</span>
+                    </div>
+                </div>
+
+                <div className="sidebar-content">
+                    <section className="sidebar-section">
+                        <div className="section-heading">
+                            <h3>Recent conversations</h3>
+                            <span>{conversations.length}</span>
+                        </div>
+
+                        <div className="conversation-list">
+                            {conversations.length === 0 ? (
+                                <p className="sidebar-empty">
+                                    No conversations yet.
+                                </p>
+                            ) : (
+                                conversations.map((conversation) => {
+                                    const user = conversation.user;
+                                    const lastMessage = conversation.lastMessage;
+
+                                    const isOnline = onlineUsers.includes(user._id);
+
+                                    const isOwnMessage =
+                                        String(lastMessage.sender) ===
+                                        String(currentUser?.id);
+
+                                    const isActive =
+                                        String(selectedUser?._id) ===
+                                        String(user._id);
+
+                                    return (
+                                        <button
+                                            type="button"
+                                            key={user._id}
+                                            className={`conversation-item ${
+                                                isActive ? "active" : ""
+                                            }`}
+                                            onClick={() => handleSelectUser(user)}
+                                        >
+                                            {renderAvatar(user)}
+
+                                            <div className="conversation-info">
+                                                <div className="conversation-top">
+                                                    <strong>{user.username}</strong>
+                                                    <span className="conversation-time">
+                                                        {formatTime(lastMessage.createdAt)}
+                                                    </span>
+                                                </div>
+
+                                                <div className="conversation-bottom">
+                                                    <span className="last-message">
+                                                        {isOwnMessage ? "You: " : ""}
+                                                        {lastMessage.message}
+                                                    </span>
+
+                                                    {conversation.unreadCount > 0 && (
+                                                        <span className="unread-badge">
+                                                            {conversation.unreadCount}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <span className="conversation-status">
+                                                    {isOnline ? "Online" : "Offline"}
+                                                </span>
+                                            </div>
+                                        </button>
+                                    );
+                                })
+                            )}
+                        </div>
+                    </section>
+
+                    <section className="sidebar-section users-section">
+                        <div className="section-heading">
+                            <h3>All users</h3>
+                            <span>{users.length}</span>
+                        </div>
+
+                        <div className="user-list">
+                            {users.map((user) => {
+                                const isActive =
+                                    String(selectedUser?._id) ===
+                                    String(user._id);
+
+                                return (
+                                    <button
+                                        type="button"
+                                        key={user._id}
+                                        className={`user-item ${
+                                            isActive ? "active" : ""
+                                        }`}
+                                        onClick={() => handleSelectUser(user)}
+                                    >
+                                        {renderAvatar(user, "small")}
+
+                                        <span className="user-item-name">
+                                            {user.username}
+                                        </span>
+
+                                        <span className="user-item-status">
+                                            {onlineUsers.includes(user._id)
+                                                ? "Online"
+                                                : "Offline"}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </section>
+                </div>
+
+                <div className="sidebar-footer">
+                    <div className="current-user-avatar">
+                        {currentUser?.username?.charAt(0).toUpperCase()}
+                    </div>
+
+                    <div className="current-user-info">
+                        <strong>{currentUser?.username}</strong>
+                        <span>My account</span>
+                    </div>
+                </div>
+            </aside>
+
+            <main className="main-chat">
+                {selectedUser ? (
+                    <Chat selectedUser={selectedUser} />
+                ) : (
+                    <div className="empty-chat">
+                        <div className="empty-chat-icon">
+                            <span>✉</span>
+                        </div>
+
+                        <h2>Welcome to ConnectX</h2>
+
+                        <p>
+                            Select a conversation or choose a user
+                            to start chatting.
+                        </p>
+
+                        <div className="empty-chat-tip">
+                            <span className="online-dot" />
+                            {onlineCount} users are online right now
+                        </div>
+                    </div>
+                )}
+            </main>
         </div>
     );
 }
