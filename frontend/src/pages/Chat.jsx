@@ -407,10 +407,11 @@ const renderAttachment = (msg) => {
     if (!msg.fileUrl) return null;
 
     // Force Cloudinary to download the file
-    const downloadUrl = msg.fileUrl.replace(
-        "/upload/",
-        "/upload/fl_attachment/"
-    );
+   // Preserve Cloudinary downloads and support local attachment URLs
+    // Preserve Cloudinary downloads and support local attachment URLs
+    const downloadUrl = msg.fileUrl.includes("/upload/")
+        ? msg.fileUrl.replace("/upload/", "/upload/fl_attachment/")
+        : msg.fileUrl;
 
     if (msg.messageType === "image") {
         return (
