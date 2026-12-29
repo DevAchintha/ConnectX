@@ -8,7 +8,18 @@ const emailVerificationSchema = new mongoose.Schema(
             required: true,
             lowercase: true,
             trim: true,
-            index: true
+            unique: true
+        },
+
+        username: {
+            type: String,
+            required: true,
+            trim: true
+        },
+
+        passwordHash: {
+            type: String,
+            required: true
         },
 
         otpHash: {
