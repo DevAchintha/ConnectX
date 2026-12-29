@@ -89,7 +89,77 @@ const registerUser = async (req, res) => {
     });
   }
 };
+// Resend Email Verification OTP
+const resendVerificationOtp = async (req, res) => {
+  try {
+    const { email } = req.body;
 
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email is required",
+      });
+    }
+
+    const normalizedEmail = email.toLowerCase().trim();
+
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "Email already registered",
+      });
+    }
+
+    const verification = await EmailVerification.findOne({
+      email: normalizedEmail,
+    });
+
+    if (!verification) {
+      return res.status(404).json({
+        success: false,
+        message: "Verification request not found. Please register again.",
+      });
+    }
+
+    if (Date.now() - verification.lastSentAt.getTime() < 60000) {
+      return res.status(429).json({
+        success: false,
+        message: "Please wait 60 seconds before requesting another OTP",
+      });
+    }
+
+    const otp = crypto.randomInt(100000, 1000000).toString();
+
+    verification.otpHash = crypto
+      .createHash("sha256")
+      .update(otp)
+      .digest("hex");
+
+    verification.expiresAt = new Date(Date.now() + 5 * 60 * 1000);
+    verification.attempts = 0;
+    verification.lastSentAt = new Date();
+
+    await verification.save();
+
+    await sendVerificationEmail(normalizedEmail, otp);
+
+    return res.status(200).json({
+      success: true,
+      message: "New verification OTP sent to your email",
+    });
+  } catch (error) {
+    console.error("Resend OTP Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to resend verification email",
+    });
+  }
+};
 const loginUser = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -271,6 +341,7 @@ const getProfile = async (req, res) => {
 
 module.exports = {
     registerUser,
+    resendVerificationOtp,
     verifyEmail,
     loginUser,
     getProfile
