@@ -12,6 +12,38 @@ function Auth({ onLogin }) {
 
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
+  const [resendLoading, setResendLoading] = useState(false)
+
+  const handleResendOtp = async () => {
+  setMessage('')
+  setResendLoading(true)
+
+  try {
+    const response = await fetch(
+      'http://localhost:5000/api/auth/resend-otp',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email })
+      }
+    )
+
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(data.message || 'Failed to resend OTP')
+    }
+
+    setOtp('')
+    setMessage('A new verification code has been sent to your email.')
+  } catch (error) {
+    setMessage(error.message)
+  } finally {
+    setResendLoading(false)
+  }
+}
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -138,6 +170,15 @@ function Auth({ onLogin }) {
                 ? 'Send Verification Code'
                 : 'Login'}
         </button>
+                {isOtpStep && (
+          <button
+            type="button"
+            onClick={handleResendOtp}
+            disabled={resendLoading || loading}
+          >
+            {resendLoading ? 'Sending...' : 'Resend Verification Code'}
+          </button>
+        )}
       </form>
 
       {message && <p>{message}</p>}
