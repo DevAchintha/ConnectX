@@ -1,5 +1,7 @@
+
 import { useEffect, useState } from "react";
 import { useSocket } from "../contex/SocketContext";
+import { apiRequest } from "../services/api";
 
 function Chat({ selectedUser }) {
     const [messages, setMessages] = useState([]);
@@ -7,7 +9,6 @@ function Chat({ selectedUser }) {
     const [loading, setLoading] = useState(false);
     const [isTyping, setIsTyping] = useState(false);
 
-    // Attachment states
     const [selectedFile, setSelectedFile] = useState(null);
     const [uploading, setUploading] = useState(false);
 
@@ -23,7 +24,7 @@ function Chat({ selectedUser }) {
 
                 const token = localStorage.getItem("token");
 
-                const response = await fetch(
+                const response = await apiRequest(
                     `http://localhost:5000/api/messages/${selectedUser._id}`,
                     {
                         headers: {
@@ -180,7 +181,7 @@ function Chat({ selectedUser }) {
             try {
                 const token = localStorage.getItem("token");
 
-                await fetch(
+                await apiRequest(
                     `http://localhost:5000/api/messages/read/${selectedUser._id}`,
                     {
                         method: "PUT",
@@ -208,7 +209,7 @@ function Chat({ selectedUser }) {
         try {
             const token = localStorage.getItem("token");
 
-            const response = await fetch(
+            const response = await apiRequest(
                 `http://localhost:5000/api/messages/${messageId}/everyone`,
                 {
                     method: "DELETE",
@@ -253,7 +254,7 @@ function Chat({ selectedUser }) {
         try {
             const token = localStorage.getItem("token");
 
-            const response = await fetch(
+            const response = await apiRequest(
                 `http://localhost:5000/api/messages/${messageId}/me`,
                 {
                     method: "DELETE",
@@ -290,7 +291,7 @@ function Chat({ selectedUser }) {
         try {
             const token = localStorage.getItem("token");
 
-            const response = await fetch(
+            const response = await apiRequest(
                 "http://localhost:5000/api/messages/send",
                 {
                     method: "POST",
@@ -364,7 +365,7 @@ function Chat({ selectedUser }) {
             formData.append("receiver", selectedUser._id);
             formData.append("file", selectedFile);
 
-            const response = await fetch(
+            const response = await apiRequest(
                 "http://localhost:5000/api/messages/upload",
                 {
                     method: "POST",
@@ -399,66 +400,60 @@ function Chat({ selectedUser }) {
     };
 
     // Display message attachment
+    const renderAttachment = (msg) => {
+        if (!msg.fileUrl) return null;
 
-// Display message attachment
-const renderAttachment = (msg) => {
-    if (!msg.fileUrl) return null;
+        const downloadUrl = msg.fileUrl.includes("/upload/")
+            ? msg.fileUrl.replace("/upload/", "/upload/fl_attachment/")
+            : msg.fileUrl;
 
-    // Force Cloudinary to download the file
-   // Preserve Cloudinary downloads and support local attachment URLs
-    // Preserve Cloudinary downloads and support local attachment URLs
-    const downloadUrl = msg.fileUrl.includes("/upload/")
-        ? msg.fileUrl.replace("/upload/", "/upload/fl_attachment/")
-        : msg.fileUrl;
+        if (msg.messageType === "image") {
+            return (
+                <div style={{ marginTop: "8px" }}>
+                    <a
+                        href={msg.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <img
+                            src={msg.fileUrl}
+                            alt={msg.fileName || "Shared image"}
+                            style={{
+                                maxWidth: "250px",
+                                maxHeight: "250px",
+                                objectFit: "contain",
+                                borderRadius: "8px",
+                                display: "block"
+                            }}
+                        />
+                    </a>
 
-    if (msg.messageType === "image") {
-        return (
-            <div style={{ marginTop: "8px" }}>
-                <a
-                    href={msg.fileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                >
-                    <img
-                        src={msg.fileUrl}
-                        alt={msg.fileName || "Shared image"}
-                        style={{
-                            maxWidth: "250px",
-                            maxHeight: "250px",
-                            objectFit: "contain",
-                            borderRadius: "8px",
-                            display: "block"
-                        }}
-                    />
-                </a>
+                    <a
+                        href={downloadUrl}
+                        style={{ display: "inline-block", marginTop: "6px" }}
+                    >
+                        â¬‡ Download Image
+                    </a>
+                </div>
+            );
+        }
 
-                <a
-                    href={downloadUrl}
-                    style={{ display: "inline-block", marginTop: "6px" }}
-                >
-                    ⬇ Download Image
-                </a>
-            </div>
-        );
-    }
+        if (msg.messageType === "file") {
+            return (
+                <div style={{ marginTop: "8px" }}>
+                    <a
+                        href={downloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        ðŸ“„ {msg.fileName || "Download file"} â¬‡
+                    </a>
+                </div>
+            );
+        }
 
-    if (msg.messageType === "file") {
-        return (
-            <div style={{ marginTop: "8px" }}>
-                <a
-                    href={downloadUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                >
-                    📄 {msg.fileName || "Download file"} ⬇
-                </a>
-            </div>
-        );
-    }
-
-    return null;
-};
-
+        return null;
+    };
 
     return (
         <div className="chat-panel">
@@ -501,7 +496,7 @@ const renderAttachment = (msg) => {
                 ) : messages.length === 0 ? (
                     <div className="chat-placeholder">
                         <div className="empty-chat-icon">
-                            <span>✉</span>
+                            <span>âœ‰</span>
                         </div>
                         <h3>Start a conversation</h3>
                         <p>Send your first message to {selectedUser.username}.</p>
@@ -540,10 +535,10 @@ const renderAttachment = (msg) => {
                                                 }`}
                                             >
                                                 {msg.status === "read"
-                                                    ? "✓✓"
+                                                    ? "âœ“âœ“"
                                                     : msg.status === "delivered"
-                                                        ? "✓✓"
-                                                        : "✓"}
+                                                        ? "âœ“âœ“"
+                                                        : "âœ“"}
                                             </span>
                                         )}
                                     </div>
@@ -663,7 +658,7 @@ const renderAttachment = (msg) => {
                 </form>
 
                 <p className="composer-hint">
-                    Images and PDF files · Maximum size 10MB
+                    Images and PDF files Â· Maximum size 10MB
                 </p>
             </div>
         </div>
