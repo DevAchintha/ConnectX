@@ -14,9 +14,19 @@ function App() {
     }
   })
 
+  const handleLogout = () => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    setUser(null)
+  }
+
   return (
     <SocketProvider user={user}>
-      {user ? <Home /> : <Auth onLogin={setUser} />}
+      {user ? (
+        <Home onLogout={handleLogout} />
+      ) : (
+        <Auth onLogin={setUser} />
+      )}
     </SocketProvider>
   )
 }

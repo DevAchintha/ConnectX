@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSocket } from "../contex/SocketContext";
 import Chat from "./Chat";
 
-function Home() {
+function Home({ onLogout }) {
     const { onlineUsers, socket } = useSocket();
 
     const [users, setUsers] = useState([]);
@@ -12,6 +12,10 @@ function Home() {
 
     const token = localStorage.getItem("token");
     const currentUser = JSON.parse(localStorage.getItem("user"));
+
+    const handleLogout = () => {
+        onLogout();
+    };
 
     useEffect(() => {
         const fetchUsers = async () => {
@@ -145,6 +149,7 @@ function Home() {
                     {user.username?.charAt(0).toUpperCase()}
                 </span>
             )}
+
             {onlineUsers.includes(user._id) && (
                 <span className="avatar-online-dot" />
             )}
@@ -211,6 +216,7 @@ function Home() {
                                             <div className="conversation-info">
                                                 <div className="conversation-top">
                                                     <strong>{user.username}</strong>
+
                                                     <span className="conversation-time">
                                                         {formatTime(lastMessage.createdAt)}
                                                     </span>
@@ -288,6 +294,14 @@ function Home() {
                         <strong>{currentUser?.username}</strong>
                         <span>My account</span>
                     </div>
+
+                    <button
+                        type="button"
+                        className="logout-button"
+                        onClick={handleLogout}
+                    >
+                        Logout
+                    </button>
                 </div>
             </aside>
 
