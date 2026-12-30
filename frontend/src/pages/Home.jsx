@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSocket } from "../contex/SocketContext";
+import { apiRequest } from "../services/api";
 import Chat from "./Chat";
 
 function Home({ onLogout }) {
@@ -20,7 +21,7 @@ function Home({ onLogout }) {
     useEffect(() => {
         const fetchUsers = async () => {
             try {
-                const response = await fetch(
+                const response = await apiRequest(
                     "http://localhost:5000/api/users",
                     {
                         headers: {
@@ -44,7 +45,7 @@ function Home({ onLogout }) {
 
     const fetchConversations = useCallback(async () => {
         try {
-            const response = await fetch(
+            const response = await apiRequest(
                 "http://localhost:5000/api/messages/conversations",
                 {
                     headers: {
@@ -311,7 +312,7 @@ function Home({ onLogout }) {
                 ) : (
                     <div className="empty-chat">
                         <div className="empty-chat-icon">
-                            <span>✉</span>
+                            <span>âœ‰</span>
                         </div>
 
                         <h2>Welcome to ConnectX</h2>
