@@ -8,23 +8,28 @@ export const SocketProvider = ({ children, user }) => {
     const [onlineUsers, setOnlineUsers] = useState([]);
 
     useEffect(() => {
-        if (!user?.id) return;
+        if (!user?.id) {
+            socket.disconnect();
+            setOnlineUsers([]);
+            return;
+        }
 
         const handleOnlineUsers = (users) => {
             setOnlineUsers(users);
         };
 
+        const handleConnect = () => {
+            socket.emit("addUser", user.id);
+        };
+
         socket.on("getOnlineUsers", handleOnlineUsers);
+        socket.on("connect", handleConnect);
 
         socket.connect();
 
-        socket.on("connect", () => {
-            socket.emit("addUser", user.id);
-        });
-
         return () => {
             socket.off("getOnlineUsers", handleOnlineUsers);
-            socket.off("connect");
+            socket.off("connect", handleConnect);
             socket.disconnect();
             setOnlineUsers([]);
         };
