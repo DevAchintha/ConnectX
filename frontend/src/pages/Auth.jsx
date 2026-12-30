@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 function Auth({ onLogin }) {
   const [isRegister, setIsRegister] = useState(false)
@@ -14,37 +14,75 @@ function Auth({ onLogin }) {
   const [loading, setLoading] = useState(false)
   const [resendLoading, setResendLoading] = useState(false)
 
-  const handleResendOtp = async () => {
-  setMessage('')
-  setResendLoading(true)
+  const [otpTimeLeft, setOtpTimeLeft] = useState(300)
+  const [resendTimeLeft, setResendTimeLeft] = useState(60)
 
-  try {
-    const response = await fetch(
-      'http://localhost:5000/api/auth/resend-otp',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ email })
-      }
-    )
+  // Format countdown as MM:SS
+  const formatTime = (seconds) => {
+    const minutes = Math.floor(seconds / 60)
+    const remainingSeconds = seconds % 60
 
-    const data = await response.json()
-
-    if (!response.ok) {
-      throw new Error(data.message || 'Failed to resend OTP')
-    }
-
-    setOtp('')
-    setMessage('A new verification code has been sent to your email.')
-  } catch (error) {
-    setMessage(error.message)
-  } finally {
-    setResendLoading(false)
+    return `${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`
   }
-}
 
+  // OTP and resend countdown timer
+  useEffect(() => {
+    if (!isOtpStep) return
+
+    const timer = setInterval(() => {
+      setOtpTimeLeft((previous) =>
+        previous > 0 ? previous - 1 : 0
+      )
+
+      setResendTimeLeft((previous) =>
+        previous > 0 ? previous - 1 : 0
+      )
+    }, 1000)
+
+    return () => clearInterval(timer)
+  }, [isOtpStep])
+
+  // Resend OTP
+  const handleResendOtp = async () => {
+    setMessage('')
+    setResendLoading(true)
+
+    try {
+      const response = await fetch(
+        'http://localhost:5000/api/auth/resend-otp',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ email })
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to resend OTP')
+      }
+
+      setOtp('')
+      setOtpTimeLeft(300)
+      setResendTimeLeft(60)
+
+      setMessage('A new verification code has been sent to your email.')
+    } catch (error) {
+      setMessage(error.message)
+
+      // Reapply cooldown if server rejects due to resend limit
+      if (error.message.toLowerCase().includes('wait')) {
+        setResendTimeLeft(60)
+      }
+    } finally {
+      setResendLoading(false)
+    }
+  }
+
+  // Login, registration and OTP verification
   const handleSubmit = async (e) => {
     e.preventDefault()
     setMessage('')
@@ -86,6 +124,8 @@ function Auth({ onLogin }) {
         setOtp('')
         setPassword('')
       } else if (isRegister) {
+        setOtpTimeLeft(300)
+        setResendTimeLeft(60)
         setIsOtpStep(true)
         setMessage('Verification code sent to your email.')
       } else {
@@ -117,7 +157,9 @@ function Auth({ onLogin }) {
       <form onSubmit={handleSubmit}>
         {isOtpStep ? (
           <>
-            <p>Enter the 6-digit verification code sent to {email}</p>
+            <p>
+              Enter the 6-digit verification code sent to {email}
+            </p>
 
             <input
               type="text"
@@ -130,6 +172,21 @@ function Auth({ onLogin }) {
               inputMode="numeric"
               required
             />
+
+            <p>
+              OTP expires in:{' '}
+              <strong>{formatTime(otpTimeLeft)}</strong>
+            </p>
+
+            <p>
+              {resendTimeLeft > 0
+                ? `You can resend a new code in ${resendTimeLeft}s`
+                : 'You can request a new verification code now.'}
+            </p>
+
+            {otpTimeLeft === 0 && (
+              <p>Your OTP has expired. Please request a new code.</p>
+            )}
           </>
         ) : (
           <>
@@ -161,7 +218,10 @@ function Auth({ onLogin }) {
           </>
         )}
 
-        <button type="submit" disabled={loading}>
+        <button
+          type="submit"
+          disabled={loading || (isOtpStep && otpTimeLeft === 0)}
+        >
           {loading
             ? 'Please wait...'
             : isOtpStep
@@ -170,13 +230,18 @@ function Auth({ onLogin }) {
                 ? 'Send Verification Code'
                 : 'Login'}
         </button>
-                {isOtpStep && (
+
+        {isOtpStep && (
           <button
             type="button"
             onClick={handleResendOtp}
-            disabled={resendLoading || loading}
+            disabled={resendLoading || loading || resendTimeLeft > 0}
           >
-            {resendLoading ? 'Sending...' : 'Resend Verification Code'}
+            {resendLoading
+              ? 'Sending...'
+              : resendTimeLeft > 0
+                ? `Resend Code (${resendTimeLeft}s)`
+                : 'Resend Verification Code'}
           </button>
         )}
       </form>
