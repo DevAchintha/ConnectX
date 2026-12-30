@@ -2,23 +2,24 @@
 
 :root {
   font-family: 'Inter', sans-serif;
-  color: #202033;
-  background: #f5f6fb;
+  color: #ECEAF8;
+  background: #09090F;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 
-  --primary: #6856e8;
-  --primary-dark: #5140ce;
-  --primary-light: #efedff;
-  --text-primary: #202033;
-  --text-secondary: #85859a;
-  --surface: #ffffff;
-  --background: #f5f6fb;
-  --border: #eeeef4;
-  --online: #24c78a;
-  --danger: #ed5c6c;
+  /* ConnectX - Graphite Violet */
+  --primary: #7565B5;
+  --primary-dark: #625397;
+  --primary-light: #302C4B;
+  --text-primary: #ECEAF8;
+  --text-secondary: #A9A4B8;
+  --surface: #171721;
+  --background: #09090F;
+  --border: #302C4B;
+  --online: #75C99A;
+  --danger: #E0526B;
 }
 
 * {
@@ -58,6 +59,6 @@ img {
 }
 
 ::selection {
-  background: #ded9ff;
-  color: #34258e;
+  background: #7565B5;
+  color: #FFFFFF;
 }
