@@ -797,3 +797,134 @@
     padding: 28px 22px;
   }
 }
+
+
+/* ConnectX - Graphite Violet Theme */
+
+.auth-container {
+  background: #171721;
+  border-color: #302C4B;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.3);
+}
+
+.auth-container input {
+  color: #ECEAF8;
+  background: #09090F;
+  border-color: #302C4B;
+}
+
+.auth-container input:focus {
+  border-color: #7565B5;
+  box-shadow: 0 0 0 3px rgba(117, 101, 181, 0.2);
+}
+
+.auth-container form button,
+.send-button,
+.unread-badge {
+  background: #7565B5;
+}
+
+.auth-container form button:hover,
+.send-button:hover:not(:disabled) {
+  background: #625397;
+}
+
+.sidebar,
+.sidebar-header,
+.sidebar-footer,
+.chat-header,
+.chat-composer-area {
+  background: #171721;
+  border-color: #302C4B;
+}
+
+.sidebar {
+  border-right-color: #302C4B;
+}
+
+.main-chat,
+.chat-panel {
+  background: #09090F;
+}
+
+.conversation-item:hover,
+.user-item:hover {
+  background: #211F30;
+}
+
+.conversation-item.active,
+.user-item.active {
+  background: #302C4B;
+}
+
+.user-avatar {
+  background: linear-gradient(135deg, #7565B5, #40365F);
+}
+
+.avatar-online-dot {
+  border-color: #171721;
+}
+
+.online-summary {
+  color: #A9DDBB;
+  background: #193126;
+}
+
+.message-bubble {
+  color: #ECEAF8;
+  background: #171721;
+  border-color: #302C4B;
+  box-shadow: none;
+}
+
+.message-row.own .message-bubble {
+  color: #FFFFFF;
+  background: #625397;
+  border-color: #625397;
+}
+
+.message-status.read {
+  color: #D4C9FF;
+}
+
+.chat-header-label,
+.chat-composer {
+  background: #171721;
+  border-color: #302C4B;
+}
+
+.typing-indicator {
+  background: #171721;
+  border-color: #302C4B;
+}
+
+.typing-indicator > span {
+  background: #7565B5;
+}
+
+.attachment-button {
+  color: #C4B8F0;
+  background: #302C4B;
+}
+
+.attachment-button:hover {
+  background: #40365F;
+}
+
+.attachment-preview {
+  background: #302C4B;
+}
+
+.empty-chat-icon {
+  color: #B6A9E8;
+  background: #302C4B;
+}
+
+.empty-chat-tip {
+  background: #171721;
+  border-color: #302C4B;
+}
+
+.conversation-status {
+  color: #75C99A;
+}
