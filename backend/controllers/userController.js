@@ -1,3 +1,4 @@
+
 const User = require("../models/User");
 const mongoose = require("mongoose");
 
@@ -13,7 +14,6 @@ const getAllUsers = async (req, res) => {
             count: users.length,
             users
         });
-
     } catch (error) {
         console.error("Get All Users Error:", error);
 
@@ -23,7 +23,6 @@ const getAllUsers = async (req, res) => {
         });
     }
 };
-
 
 const searchUsers = async (req, res) => {
     try {
@@ -50,7 +49,6 @@ const searchUsers = async (req, res) => {
             count: users.length,
             users
         });
-
     } catch (error) {
         console.error("Search Users Error:", error);
 
@@ -61,12 +59,10 @@ const searchUsers = async (req, res) => {
     }
 };
 
-
 const getUserProfile = async (req, res) => {
     try {
         const { id } = req.params;
 
-        // Validate user ID
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).json({
                 success: false,
@@ -74,7 +70,6 @@ const getUserProfile = async (req, res) => {
             });
         }
 
-        // Find user
         const user = await User.findById(id).select(
             "username profilePicture bio createdAt"
         );
@@ -91,7 +86,6 @@ const getUserProfile = async (req, res) => {
             message: "User profile fetched successfully",
             user
         });
-
     } catch (error) {
         console.error("Get User Profile Error:", error);
 
@@ -101,7 +95,6 @@ const getUserProfile = async (req, res) => {
         });
     }
 };
-
 
 const updateProfile = async (req, res) => {
     try {
@@ -146,7 +139,6 @@ const updateProfile = async (req, res) => {
             message: "Profile updated successfully",
             user: updatedUser
         });
-
     } catch (error) {
         console.error("Update Profile Error:", error);
 
@@ -157,12 +149,50 @@ const updateProfile = async (req, res) => {
     }
 };
 
+// Upload profile picture
+const uploadProfilePicture = async (req, res) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({
+                success: false,
+                message: "Please select a profile picture"
+            });
+        }
 
+        const profilePicture = `/uploads/profiles/${req.file.filename}`;
 
+        const updatedUser = await User.findByIdAndUpdate(
+            req.user._id,
+            { $set: { profilePicture } },
+            { new: true, runValidators: true }
+        ).select("-password");
+
+        if (!updatedUser) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Profile picture uploaded successfully",
+            user: updatedUser
+        });
+    } catch (error) {
+        console.error("Upload Profile Picture Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Server error"
+        });
+    }
+};
 
 module.exports = {
     getAllUsers,
     searchUsers,
     getUserProfile,
-    updateProfile
+    updateProfile,
+    uploadProfilePicture
 };
