@@ -26,6 +26,49 @@ function Home({ onLogout }) {
         onLogout();
     };
 
+    // Fetch current user profile
+    useEffect(() => {
+        const fetchProfile = async () => {
+            try {
+                const response = await apiRequest(
+                    "http://localhost:5000/api/auth/profile",
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message || "Failed to fetch profile"
+                    );
+                }
+
+                const updatedUser = {
+                    ...data.user,
+                    id: data.user._id || data.user.id
+                };
+
+                setCurrentUser(updatedUser);
+
+                localStorage.setItem(
+                    "user",
+                    JSON.stringify(updatedUser)
+                );
+            } catch (error) {
+                console.error("Error fetching profile:", error);
+            }
+        };
+
+        if (token) {
+            fetchProfile();
+        }
+    }, [token]);
+
+    // Fetch all users
     useEffect(() => {
         const fetchUsers = async () => {
             try {
@@ -51,6 +94,7 @@ function Home({ onLogout }) {
         fetchUsers();
     }, [token]);
 
+    // Fetch conversations
     const fetchConversations = useCallback(async () => {
         try {
             const response = await apiRequest(
@@ -80,6 +124,7 @@ function Home({ onLogout }) {
         fetchConversations();
     }, [fetchConversations]);
 
+    // Listen for socket events
     useEffect(() => {
         const handleReceiveMessage = () => {
             fetchConversations();
