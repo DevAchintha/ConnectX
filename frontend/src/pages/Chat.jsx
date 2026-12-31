@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useSocket } from "../contex/SocketContext";
 import { apiRequest } from "../services/api";
 
-function Chat({ selectedUser }) {
+function Chat({ selectedUser, onBack }) {
     const [messages, setMessages] = useState([]);
     const [newMessage, setNewMessage] = useState("");
     const [loading, setLoading] = useState(false);
@@ -40,7 +40,6 @@ function Chat({ selectedUser }) {
                 }
 
                 setMessages(data.data);
-
             } catch (error) {
                 console.error("Error fetching messages:", error);
             } finally {
@@ -236,7 +235,6 @@ function Chat({ selectedUser }) {
                         : msg
                 )
             );
-
         } catch (error) {
             console.error("Error deleting message:", error);
             alert(error.message);
@@ -275,7 +273,6 @@ function Chat({ selectedUser }) {
                     (msg) => String(msg._id) !== String(messageId)
                 )
             );
-
         } catch (error) {
             console.error("Error deleting message for me:", error);
             alert(error.message);
@@ -314,7 +311,6 @@ function Chat({ selectedUser }) {
 
             setMessages((prev) => [...prev, data.data]);
             setNewMessage("");
-
         } catch (error) {
             console.error("Error sending message:", error);
             alert(error.message);
@@ -390,7 +386,6 @@ function Chat({ selectedUser }) {
             if (fileInput) {
                 fileInput.value = "";
             }
-
         } catch (error) {
             console.error("Error uploading attachment:", error);
             alert(error.message);
@@ -432,7 +427,7 @@ function Chat({ selectedUser }) {
                         href={downloadUrl}
                         style={{ display: "inline-block", marginTop: "6px" }}
                     >
-                        â¬‡ Download Image
+                        ⬇ Download Image
                     </a>
                 </div>
             );
@@ -446,7 +441,7 @@ function Chat({ selectedUser }) {
                         target="_blank"
                         rel="noopener noreferrer"
                     >
-                        ðŸ“„ {msg.fileName || "Download file"} â¬‡
+                        📄 {msg.fileName || "Download file"} ⬇
                     </a>
                 </div>
             );
@@ -458,6 +453,15 @@ function Chat({ selectedUser }) {
     return (
         <div className="chat-panel">
             <header className="chat-header">
+                <button
+                    type="button"
+                    className="mobile-back-button"
+                    onClick={onBack}
+                    aria-label="Back to conversations"
+                >
+                    ←
+                </button>
+
                 <div className="chat-header-user">
                     <div className="user-avatar">
                         {selectedUser.profilePicture ? (
@@ -496,7 +500,7 @@ function Chat({ selectedUser }) {
                 ) : messages.length === 0 ? (
                     <div className="chat-placeholder">
                         <div className="empty-chat-icon">
-                            <span>âœ‰</span>
+                            <span>✉</span>
                         </div>
                         <h3>Start a conversation</h3>
                         <p>Send your first message to {selectedUser.username}.</p>
@@ -535,10 +539,10 @@ function Chat({ selectedUser }) {
                                                 }`}
                                             >
                                                 {msg.status === "read"
-                                                    ? "âœ“âœ“"
+                                                    ? "✓✓"
                                                     : msg.status === "delivered"
-                                                        ? "âœ“âœ“"
-                                                        : "âœ“"}
+                                                        ? "✓✓"
+                                                        : "✓"}
                                             </span>
                                         )}
                                     </div>
@@ -658,7 +662,7 @@ function Chat({ selectedUser }) {
                 </form>
 
                 <p className="composer-hint">
-                    Images and PDF files Â· Maximum size 10MB
+                    Images and PDF files · Maximum size 10MB
                 </p>
             </div>
         </div>
