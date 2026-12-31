@@ -1,7 +1,16 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { useSocket } from "../contex/SocketContext";
 import { apiRequest } from "../services/api";
 import Chat from "./Chat";
+
+const API_BASE_URL = "http://localhost:5000";
+
+const getProfileImageUrl = (imagePath) => {
+    if (!imagePath) return "";
+    if (imagePath.startsWith("http")) return imagePath;
+    return `${API_BASE_URL}${imagePath}`;
+};
 
 function Home({ onLogout }) {
     const { onlineUsers, socket } = useSocket();
@@ -24,6 +33,11 @@ function Home({ onLogout }) {
         bio: "",
         profilePicture: "",
     });
+
+    const [selectedImage, setSelectedImage] = useState(null);
+    const [imagePreview, setImagePreview] = useState("");
+    const [uploadLoading, setUploadLoading] = useState(false);
+
     const [profileLoading, setProfileLoading] = useState(false);
     const [profileError, setProfileError] = useState("");
     const [profileSuccess, setProfileSuccess] = useState("");
@@ -39,7 +53,7 @@ function Home({ onLogout }) {
         const fetchProfile = async () => {
             try {
                 const response = await apiRequest(
-                    "http://localhost:5000/api/auth/profile",
+                    `${API_BASE_URL}/api/auth/profile`,
                     {
                         headers: {
                             Authorization: `Bearer ${token}`,
@@ -78,6 +92,11 @@ function Home({ onLogout }) {
             profilePicture: currentUser?.profilePicture || "",
         });
 
+        setSelectedImage(null);
+        setImagePreview(
+            getProfileImageUrl(currentUser?.profilePicture)
+        );
+
         setProfileError("");
         setProfileSuccess("");
         setShowProfile(true);
@@ -91,6 +110,102 @@ function Home({ onLogout }) {
             ...prev,
             [name]: value,
         }));
+
+        if (name === "profilePicture") {
+            setSelectedImage(null);
+            setImagePreview(value);
+        }
+    };
+
+    // Handle image selection
+    const handleImageSelect = (event) => {
+        const file = event.target.files?.[0];
+
+        if (!file) return;
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            setProfileError("Only JPEG, PNG and WebP images are allowed.");
+            event.target.value = "";
+            return;
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
+            setProfileError("Image size must be less than 5 MB.");
+            event.target.value = "";
+            return;
+        }
+
+        setProfileError("");
+        setProfileSuccess("");
+        setSelectedImage(file);
+        setImagePreview(URL.createObjectURL(file));
+    };
+
+    // Upload profile picture
+    const handleUploadProfilePicture = async () => {
+        if (!selectedImage) {
+            setProfileError("Please select an image first.");
+            return;
+        }
+
+        setUploadLoading(true);
+        setProfileError("");
+        setProfileSuccess("");
+
+        try {
+            const formData = new FormData();
+            formData.append("profilePicture", selectedImage);
+
+            const response = await apiRequest(
+                `${API_BASE_URL}/api/users/profile-picture`,
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                    },
+                    body: formData,
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Failed to upload profile picture"
+                );
+            }
+
+            const updatedUser = {
+                ...data.user,
+                id: data.user._id || data.user.id,
+            };
+
+            setCurrentUser(updatedUser);
+            localStorage.setItem("user", JSON.stringify(updatedUser));
+
+            setProfileForm((prev) => ({
+                ...prev,
+                profilePicture: updatedUser.profilePicture || "",
+            }));
+
+            setSelectedImage(null);
+            setImagePreview(
+                getProfileImageUrl(updatedUser.profilePicture)
+            );
+
+            setProfileSuccess("Profile picture uploaded successfully!");
+
+        } catch (error) {
+            setProfileError(error.message || "Image upload failed.");
+        } finally {
+            setUploadLoading(false);
+        }
     };
 
     // Save profile
@@ -109,7 +224,7 @@ function Home({ onLogout }) {
 
         try {
             const response = await apiRequest(
-                "http://localhost:5000/api/users/profile",
+                `${API_BASE_URL}/api/users/profile`,
                 {
                     method: "PUT",
                     headers: {
@@ -138,6 +253,10 @@ function Home({ onLogout }) {
             setCurrentUser(updatedUser);
             localStorage.setItem("user", JSON.stringify(updatedUser));
 
+            setImagePreview(
+                getProfileImageUrl(updatedUser.profilePicture)
+            );
+
             setProfileSuccess("Profile updated successfully!");
         } catch (error) {
             setProfileError(error.message || "Something went wrong.");
@@ -151,7 +270,7 @@ function Home({ onLogout }) {
         const fetchUsers = async () => {
             try {
                 const response = await apiRequest(
-                    "http://localhost:5000/api/users",
+                    `${API_BASE_URL}/api/users`,
                     {
                         headers: {
                             Authorization: `Bearer ${token}`,
@@ -176,7 +295,7 @@ function Home({ onLogout }) {
     const fetchConversations = useCallback(async () => {
         try {
             const response = await apiRequest(
-                "http://localhost:5000/api/messages/conversations",
+                `${API_BASE_URL}/api/messages/conversations`,
                 {
                     headers: {
                         Authorization: `Bearer ${token}`,
@@ -277,7 +396,7 @@ function Home({ onLogout }) {
         <div className={`user-avatar ${size}`}>
             {user.profilePicture ? (
                 <img
-                    src={user.profilePicture}
+                    src={getProfileImageUrl(user.profilePicture)}
                     alt={user.username}
                 />
             ) : (
@@ -431,7 +550,7 @@ function Home({ onLogout }) {
                         <div className="current-user-avatar">
                             {currentUser?.profilePicture ? (
                                 <img
-                                    src={currentUser.profilePicture}
+                                    src={getProfileImageUrl(currentUser.profilePicture)}
                                     alt={currentUser.username}
                                 />
                             ) : (
@@ -518,9 +637,9 @@ function Home({ onLogout }) {
                             onSubmit={handleSaveProfile}
                         >
                             <div className="profile-avatar-preview">
-                                {profileForm.profilePicture.trim() ? (
+                                {imagePreview ? (
                                     <img
-                                        src={profileForm.profilePicture}
+                                        src={imagePreview}
                                         alt="Profile preview"
                                         onError={(event) => {
                                             event.currentTarget.style.display = "none";
@@ -533,6 +652,35 @@ function Home({ onLogout }) {
                                             .toUpperCase() || "?"}
                                     </span>
                                 )}
+                            </div>
+
+                            <div className="profile-field">
+                                <label htmlFor="profile-image-file">
+                                    Upload profile picture
+                                </label>
+
+                                <input
+                                    id="profile-image-file"
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    onChange={handleImageSelect}
+                                    disabled={uploadLoading}
+                                />
+
+                                <span className="profile-field-hint">
+                                    JPEG, PNG or WebP. Maximum size 5 MB.
+                                </span>
+
+                                <button
+                                    type="button"
+                                    className="profile-save-button"
+                                    onClick={handleUploadProfilePicture}
+                                    disabled={!selectedImage || uploadLoading}
+                                >
+                                    {uploadLoading
+                                        ? "Uploading..."
+                                        : "Upload picture"}
+                                </button>
                             </div>
 
                             <div className="profile-field">
@@ -591,7 +739,7 @@ function Home({ onLogout }) {
                                     placeholder="https://example.com/image.jpg"
                                 />
                                 <span className="profile-field-hint">
-                                    Paste an image URL to change your profile picture.
+                                    You can also paste an image URL.
                                 </span>
                             </div>
 
@@ -612,7 +760,7 @@ function Home({ onLogout }) {
                                     type="button"
                                     className="profile-cancel-button"
                                     onClick={() => setShowProfile(false)}
-                                    disabled={profileLoading}
+                                    disabled={profileLoading || uploadLoading}
                                 >
                                     Cancel
                                 </button>
@@ -620,7 +768,7 @@ function Home({ onLogout }) {
                                 <button
                                     type="submit"
                                     className="profile-save-button"
-                                    disabled={profileLoading}
+                                    disabled={profileLoading || uploadLoading}
                                 >
                                     {profileLoading ? "Saving..." : "Save changes"}
                                 </button>
