@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { useSocket } from "../contex/SocketContext";
 import { apiRequest } from "../services/api";
@@ -11,8 +10,17 @@ function Home({ onLogout }) {
     const [conversations, setConversations] = useState([]);
     const [selectedUser, setSelectedUser] = useState(null);
 
+    const [currentUser, setCurrentUser] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem("user")) || null;
+        } catch {
+            return null;
+        }
+    });
+
+    const [showProfile, setShowProfile] = useState(false);
+
     const token = localStorage.getItem("token");
-    const currentUser = JSON.parse(localStorage.getItem("user"));
 
     const handleLogout = () => {
         onLogout();
