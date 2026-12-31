@@ -19,6 +19,14 @@ function Home({ onLogout }) {
     });
 
     const [showProfile, setShowProfile] = useState(false);
+    const [profileForm, setProfileForm] = useState({
+        username: "",
+        bio: "",
+        profilePicture: "",
+    });
+    const [profileLoading, setProfileLoading] = useState(false);
+    const [profileError, setProfileError] = useState("");
+    const [profileSuccess, setProfileSuccess] = useState("");
 
     const token = localStorage.getItem("token");
 
@@ -34,30 +42,24 @@ function Home({ onLogout }) {
                     "http://localhost:5000/api/auth/profile",
                     {
                         headers: {
-                            Authorization: `Bearer ${token}`
-                        }
+                            Authorization: `Bearer ${token}`,
+                        },
                     }
                 );
 
                 const data = await response.json();
 
                 if (!response.ok) {
-                    throw new Error(
-                        data.message || "Failed to fetch profile"
-                    );
+                    throw new Error(data.message || "Failed to fetch profile");
                 }
 
                 const updatedUser = {
                     ...data.user,
-                    id: data.user._id || data.user.id
+                    id: data.user._id || data.user.id,
                 };
 
                 setCurrentUser(updatedUser);
-
-                localStorage.setItem(
-                    "user",
-                    JSON.stringify(updatedUser)
-                );
+                localStorage.setItem("user", JSON.stringify(updatedUser));
             } catch (error) {
                 console.error("Error fetching profile:", error);
             }
@@ -68,6 +70,82 @@ function Home({ onLogout }) {
         }
     }, [token]);
 
+    // Open profile editor
+    const handleOpenProfile = () => {
+        setProfileForm({
+            username: currentUser?.username || "",
+            bio: currentUser?.bio || "",
+            profilePicture: currentUser?.profilePicture || "",
+        });
+
+        setProfileError("");
+        setProfileSuccess("");
+        setShowProfile(true);
+    };
+
+    // Handle profile form changes
+    const handleProfileChange = (event) => {
+        const { name, value } = event.target;
+
+        setProfileForm((prev) => ({
+            ...prev,
+            [name]: value,
+        }));
+    };
+
+    // Save profile
+    const handleSaveProfile = async (event) => {
+        event.preventDefault();
+
+        setProfileError("");
+        setProfileSuccess("");
+
+        if (!profileForm.username.trim()) {
+            setProfileError("Username cannot be empty.");
+            return;
+        }
+
+        setProfileLoading(true);
+
+        try {
+            const response = await apiRequest(
+                "http://localhost:5000/api/users/profile",
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({
+                        username: profileForm.username.trim(),
+                        bio: profileForm.bio.trim(),
+                        profilePicture: profileForm.profilePicture.trim(),
+                    }),
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Failed to update profile");
+            }
+
+            const updatedUser = {
+                ...data.user,
+                id: data.user._id || data.user.id,
+            };
+
+            setCurrentUser(updatedUser);
+            localStorage.setItem("user", JSON.stringify(updatedUser));
+
+            setProfileSuccess("Profile updated successfully!");
+        } catch (error) {
+            setProfileError(error.message || "Something went wrong.");
+        } finally {
+            setProfileLoading(false);
+        }
+    };
+
     // Fetch all users
     useEffect(() => {
         const fetchUsers = async () => {
@@ -76,8 +154,8 @@ function Home({ onLogout }) {
                     "http://localhost:5000/api/users",
                     {
                         headers: {
-                            Authorization: `Bearer ${token}`
-                        }
+                            Authorization: `Bearer ${token}`,
+                        },
                     }
                 );
 
@@ -101,8 +179,8 @@ function Home({ onLogout }) {
                 "http://localhost:5000/api/messages/conversations",
                 {
                     headers: {
-                        Authorization: `Bearer ${token}`
-                    }
+                        Authorization: `Bearer ${token}`,
+                    },
                 }
             );
 
@@ -184,7 +262,7 @@ function Home({ onLogout }) {
         if (isToday) {
             return messageDate.toLocaleTimeString([], {
                 hour: "2-digit",
-                minute: "2-digit"
+                minute: "2-digit",
             });
         }
 
@@ -344,14 +422,28 @@ function Home({ onLogout }) {
                 </div>
 
                 <div className="sidebar-footer">
-                    <div className="current-user-avatar">
-                        {currentUser?.username?.charAt(0).toUpperCase()}
-                    </div>
+                    <button
+                        type="button"
+                        className="current-user-profile-button"
+                        onClick={handleOpenProfile}
+                        aria-label="Edit my profile"
+                    >
+                        <div className="current-user-avatar">
+                            {currentUser?.profilePicture ? (
+                                <img
+                                    src={currentUser.profilePicture}
+                                    alt={currentUser.username}
+                                />
+                            ) : (
+                                currentUser?.username?.charAt(0).toUpperCase()
+                            )}
+                        </div>
 
-                    <div className="current-user-info">
-                        <strong>{currentUser?.username}</strong>
-                        <span>My account</span>
-                    </div>
+                        <div className="current-user-info">
+                            <strong>{currentUser?.username}</strong>
+                            <span>My account · Edit profile</span>
+                        </div>
+                    </button>
 
                     <button
                         type="button"
@@ -389,6 +481,154 @@ function Home({ onLogout }) {
                     </div>
                 )}
             </main>
+
+            {showProfile && (
+                <div
+                    className="profile-modal-overlay"
+                    onClick={(event) => {
+                        if (event.target === event.currentTarget) {
+                            setShowProfile(false);
+                        }
+                    }}
+                >
+                    <div
+                        className="profile-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="profile-modal-title"
+                    >
+                        <div className="profile-modal-header">
+                            <div>
+                                <h2 id="profile-modal-title">My Profile</h2>
+                                <p>Manage your ConnectX account</p>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="profile-close-button"
+                                onClick={() => setShowProfile(false)}
+                                aria-label="Close profile"
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <form
+                            className="profile-form"
+                            onSubmit={handleSaveProfile}
+                        >
+                            <div className="profile-avatar-preview">
+                                {profileForm.profilePicture.trim() ? (
+                                    <img
+                                        src={profileForm.profilePicture}
+                                        alt="Profile preview"
+                                        onError={(event) => {
+                                            event.currentTarget.style.display = "none";
+                                        }}
+                                    />
+                                ) : (
+                                    <span>
+                                        {profileForm.username
+                                            ?.charAt(0)
+                                            .toUpperCase() || "?"}
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="profile-field">
+                                <label htmlFor="profile-username">
+                                    Username
+                                </label>
+                                <input
+                                    id="profile-username"
+                                    type="text"
+                                    name="username"
+                                    value={profileForm.username}
+                                    onChange={handleProfileChange}
+                                    maxLength={30}
+                                    required
+                                />
+                            </div>
+
+                            <div className="profile-field">
+                                <label htmlFor="profile-email">
+                                    Email address
+                                </label>
+                                <input
+                                    id="profile-email"
+                                    type="email"
+                                    value={currentUser?.email || ""}
+                                    readOnly
+                                />
+                                <span className="profile-field-hint">
+                                    Email address cannot be changed here.
+                                </span>
+                            </div>
+
+                            <div className="profile-field">
+                                <label htmlFor="profile-bio">Bio</label>
+                                <textarea
+                                    id="profile-bio"
+                                    name="bio"
+                                    value={profileForm.bio}
+                                    onChange={handleProfileChange}
+                                    rows="3"
+                                    maxLength={200}
+                                    placeholder="Tell people something about yourself..."
+                                />
+                            </div>
+
+                            <div className="profile-field">
+                                <label htmlFor="profile-picture">
+                                    Profile picture URL
+                                </label>
+                                <input
+                                    id="profile-picture"
+                                    type="url"
+                                    name="profilePicture"
+                                    value={profileForm.profilePicture}
+                                    onChange={handleProfileChange}
+                                    placeholder="https://example.com/image.jpg"
+                                />
+                                <span className="profile-field-hint">
+                                    Paste an image URL to change your profile picture.
+                                </span>
+                            </div>
+
+                            {profileError && (
+                                <div className="profile-message error">
+                                    {profileError}
+                                </div>
+                            )}
+
+                            {profileSuccess && (
+                                <div className="profile-message success">
+                                    {profileSuccess}
+                                </div>
+                            )}
+
+                            <div className="profile-actions">
+                                <button
+                                    type="button"
+                                    className="profile-cancel-button"
+                                    onClick={() => setShowProfile(false)}
+                                    disabled={profileLoading}
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    className="profile-save-button"
+                                    disabled={profileLoading}
+                                >
+                                    {profileLoading ? "Saving..." : "Save changes"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
