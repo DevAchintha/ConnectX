@@ -102,6 +102,10 @@ function Home({ onLogout }) {
         );
     };
 
+    const handleBackToConversations = () => {
+        setSelectedUser(null);
+    };
+
     const onlineCount = users.filter((user) =>
         onlineUsers.includes(user._id)
     ).length;
@@ -158,7 +162,7 @@ function Home({ onLogout }) {
     );
 
     return (
-        <div className="app-shell">
+        <div className={`app-shell ${selectedUser ? "mobile-chat-open" : ""}`}>
             <aside className="sidebar">
                 <div className="sidebar-header">
                     <div className="brand">
@@ -308,11 +312,14 @@ function Home({ onLogout }) {
 
             <main className="main-chat">
                 {selectedUser ? (
-                    <Chat selectedUser={selectedUser} />
+                    <Chat
+                        selectedUser={selectedUser}
+                        onBack={handleBackToConversations}
+                    />
                 ) : (
                     <div className="empty-chat">
                         <div className="empty-chat-icon">
-                            <span>âœ‰</span>
+                            <span>✉</span>
                         </div>
 
                         <h2>Welcome to ConnectX</h2>
